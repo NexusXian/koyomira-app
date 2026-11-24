@@ -1,0 +1,52 @@
+import { app, nativeTheme } from 'electron'
+import { readFileSync, renameSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import {
+  DEFAULT_SETTINGS,
+  LANGUAGES,
+  THEMES,
+  type AppSettings,
+  type Language,
+  type ThemeSetting
+} from '../shared/settings'
+
+let current: AppSettings = { ...DEFAULT_SETTINGS }
+
+const file = (): string => join(app.getPath('userData'), 'settings.json')
+
+export function loadSettings(): AppSettings {
+  try {
+    current = sanitize(JSON.parse(readFileSync(file(), 'utf8')), DEFAULT_SETTINGS)
+  } catch {
+    current = { ...DEFAULT_SETTINGS }
+  }
+  apply()
+  return current
+}
+
+export function getSettings(): AppSettings {
+  return current
+}
+
+export function updateSettings(patch: unknown): AppSettings {
+  current = sanitize(patch, current)
+  const tmp = `${file()}.tmp`
+  writeFileSync(tmp, JSON.stringify(current, null, 2))
+  renameSync(tmp, file())
+  apply()
+  return current
+}
+
+// nativeTheme drives both macOS vibrancy and the renderer's prefers-color-scheme.
+function apply(): void {
+  nativeTheme.themeSource = current.theme
+}
+
+/** Takes valid fields from `value`; anything missing or invalid keeps its value from `base`. */
+function sanitize(value: unknown, base: AppSettings): AppSettings {
+  const o = (typeof value === 'object' && value ? value : {}) as Record<string, unknown>
+  return {
+    theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
+    language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language
+  }
+}
