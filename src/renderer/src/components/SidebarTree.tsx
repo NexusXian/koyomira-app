@@ -1,11 +1,24 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronRight,
+  FileText,
+  Flag,
+  Pencil,
+  Plus,
+  Route,
+  Trash2
+} from 'lucide-react'
+import { ENDING_COLORS } from '../utils/branching'
 import { useMemo } from 'react'
 import type { Chapter, ChapterKind, ID } from '../../../shared/types'
+import { useLayout } from '../stores/layout'
 import { useWorkspace } from '../stores/workspace'
 import { askText } from '../stores/prompt'
 import { useT } from '../stores/settings'
 
 const CHILD_KINDS: Record<ChapterKind, ChapterKind[]> = {
-  volume: ['chapter', 'scene'],
   chapter: ['scene'],
   scene: []
 }
@@ -30,6 +43,9 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
     const title = await askText(t('tree.newPrompt', { kind: t(`kind.${kind}`) }))
     if (title) {
       await createChapter({ kind, parentId, title })
+      if (parentId && useLayout.getState().folded.includes(parentId)) {
+        useLayout.getState().toggleFolded(parentId)
+      }
       onOpen()
     }
   }
@@ -39,85 +55,53 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
       <div className="side-heading">
         <span>{t('tree.heading', { n: totalWords })}</span>
         <span className="row-actions always">
-          {(['volume', 'chapter', 'scene'] as const).map((k) => (
+          {(['chapter', 'scene'] as const).map((k) => (
             <button
               key={k}
               className="icon-btn"
               onClick={() => void add(k, null)}
               title={t('tree.new', { kind: t(`kind.${k}`) })}
             >
-              +{t(`kind.${k}`)}
+              <Plus />
+              {t(`kind.${k}`)}
             </button>
           ))}
         </span>
       </div>
       {chapters.length === 0 && <p className="muted">{t('tree.empty')}</p>}
-      <TreeLevel parentId={null} childrenMap={children} onAdd={add} onOpen={onOpen} depth={0} />
-    </section>
-  )
-}
-
-interface LevelProps {
-  parentId: ID | null
-  childrenMap: Map<ID | null, Chapter[]>
-  onAdd: (kind: ChapterKind, parentId: ID) => Promise<void>
-  onOpen(): void
-  depth: number
-}
-
-function TreeLevel({
-  parentId,
-  childrenMap,
-  onAdd,
-  onOpen,
-  depth
-}: LevelProps): React.JSX.Element | null {
-  const nodes = childrenMap.get(parentId)
-  if (!nodes?.length) return null
-  return (
-    <ul className="tree">
-      {nodes.map((node, i) => (
-        <li key={node.id}>
+      <ul className="tree">
+        {(children.get(null) ?? []).map((node, i, list) => (
           <TreeNode
+            key={node.id}
             node={node}
-            words={sumWords(node.id, childrenMap) + node.wordCount}
+            childrenMap={children}
             isFirst={i === 0}
-            isLast={i === nodes.length - 1}
-            onAdd={onAdd}
+            isLast={i === list.length - 1}
+            onAdd={add}
             onOpen={onOpen}
-            depth={depth}
           />
-          <TreeLevel
-            parentId={node.id}
-            childrenMap={childrenMap}
-            onAdd={onAdd}
-            onOpen={onOpen}
-            depth={depth + 1}
-          />
-        </li>
-      ))}
-    </ul>
+        ))}
+      </ul>
+    </section>
   )
 }
 
 interface NodeProps {
   node: Chapter
-  words: number
+  childrenMap: Map<ID | null, Chapter[]>
   isFirst: boolean
   isLast: boolean
   onAdd: (kind: ChapterKind, parentId: ID) => Promise<void>
   onOpen(): void
-  depth: number
 }
 
 function TreeNode({
   node,
-  words,
+  childrenMap,
   isFirst,
   isLast,
   onAdd,
-  onOpen,
-  depth
+  onOpen
 }: NodeProps): React.JSX.Element {
   const t = useT()
   const activeChapterId = useWorkspace((s) => s.activeChapterId)
@@ -125,82 +109,144 @@ function TreeNode({
   const renameChapter = useWorkspace((s) => s.renameChapter)
   const moveChapter = useWorkspace((s) => s.moveChapter)
   const removeChapter = useWorkspace((s) => s.removeChapter)
+  const folded = useLayout((s) => s.folded.includes(node.id))
+  const toggleFolded = useLayout((s) => s.toggleFolded)
 
   const isScene = node.kind === 'scene'
+  const children = childrenMap.get(node.id) ?? []
+  const words = node.wordCount + children.reduce((n, c) => n + c.wordCount, 0)
+  const toggleLabel = t(folded ? 'tree.expand' : 'tree.fold', { name: node.title })
   return (
-    <div
-      className={`tree-node ${node.kind} ${activeChapterId === node.id ? 'active' : ''}`}
-      style={{ paddingLeft: 6 + depth * 14 }}
-    >
-      <button
-        className="tree-title"
-        onClick={() => {
-          if (!isScene) return
-          onOpen()
-          void openChapter(node.id)
-        }}
-        title={isScene ? t('tree.open') : undefined}
-      >
-        <span className="kind">{t(`kind.${node.kind}`)}</span>
-        {node.title}
-        <span className="words">{words}</span>
-      </button>
-      <span className="row-actions">
-        {CHILD_KINDS[node.kind].map((k) => (
+    <li>
+      <div className={`tree-node ${node.kind} ${activeChapterId === node.id ? 'active' : ''}`}>
+        {isScene ? (
+          <span className="tree-twist" />
+        ) : (
           <button
-            key={k}
-            className="icon-btn"
-            onClick={() => void onAdd(k, node.id)}
-            title={t('tree.add', { kind: t(`kind.${k}`) })}
+            className="tree-twist"
+            onClick={() => toggleFolded(node.id)}
+            aria-expanded={!folded}
+            aria-label={toggleLabel}
+            title={toggleLabel}
           >
-            +{t(`kind.${k}`)}
+            <ChevronRight />
           </button>
-        ))}
+        )}
         <button
-          className="icon-btn"
-          disabled={isFirst}
-          onClick={() => void moveChapter(node.id, 'up')}
-          title={t('tree.moveUp')}
-        >
-          ↑
-        </button>
-        <button
-          className="icon-btn"
-          disabled={isLast}
-          onClick={() => void moveChapter(node.id, 'down')}
-          title={t('tree.moveDown')}
-        >
-          ↓
-        </button>
-        <button
-          className="icon-btn"
-          onClick={async () => {
-            const title = await askText(t('tree.namePrompt'), node.title)
-            if (title) await renameChapter(node.id, title)
-          }}
-          title={t('common.rename')}
-        >
-          ✎
-        </button>
-        <button
-          className="icon-btn danger"
+          className="tree-title"
           onClick={() => {
-            if (window.confirm(t('tree.confirmDelete', { name: node.title }))) {
-              void removeChapter(node.id)
+            if (isScene) {
+              onOpen()
+              void openChapter(node.id)
+            } else {
+              toggleFolded(node.id)
             }
           }}
-          title={t('common.delete')}
+          title={isScene ? t('tree.open') : toggleLabel}
         >
-          ✕
+          <KindIcon kind={node.kind} />
+          <span className="tree-text">{node.title}</span>
+          {node.routeName && (
+            <span
+              className="tree-marker route"
+              title={t('marker.routeTitle', { name: node.routeName })}
+            >
+              <Route />
+            </span>
+          )}
+          {node.endingType && (
+            <span
+              className="tree-marker ending"
+              style={{ color: ENDING_COLORS[node.endingType] }}
+              title={node.endingName || t(`ending.${node.endingType}`)}
+            >
+              <Flag />
+            </span>
+          )}
+          <span className="words">{words}</span>
         </button>
-      </span>
-    </div>
+        <span className="row-actions">
+          {CHILD_KINDS[node.kind].map((k) => (
+            <button
+              key={k}
+              className="icon-btn"
+              onClick={() => void onAdd(k, node.id)}
+              title={t('tree.add', { kind: t(`kind.${k}`) })}
+            >
+              <Plus />
+              {t(`kind.${k}`)}
+            </button>
+          ))}
+          <button
+            className="icon-btn"
+            disabled={isFirst}
+            onClick={() => void moveChapter(node.id, 'up')}
+            title={t('tree.moveUp')}
+            aria-label={t('tree.moveUp')}
+          >
+            <ArrowUp />
+          </button>
+          <button
+            className="icon-btn"
+            disabled={isLast}
+            onClick={() => void moveChapter(node.id, 'down')}
+            title={t('tree.moveDown')}
+            aria-label={t('tree.moveDown')}
+          >
+            <ArrowDown />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={async () => {
+              const title = await askText(t('tree.namePrompt'), node.title)
+              if (title) await renameChapter(node.id, title)
+            }}
+            title={t('common.rename')}
+            aria-label={t('common.rename')}
+          >
+            <Pencil />
+          </button>
+          <button
+            className="icon-btn danger"
+            onClick={() => {
+              if (window.confirm(t('tree.confirmDelete', { name: node.title }))) {
+                void removeChapter(node.id)
+              }
+            }}
+            title={t('common.delete')}
+            aria-label={t('common.delete')}
+          >
+            <Trash2 />
+          </button>
+        </span>
+      </div>
+      {!folded && children.length > 0 && (
+        <ul className="tree">
+          {children.map((child, i) => (
+            <TreeNode
+              key={child.id}
+              node={child}
+              childrenMap={childrenMap}
+              isFirst={i === 0}
+              isLast={i === children.length - 1}
+              onAdd={onAdd}
+              onOpen={onOpen}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }
 
-function sumWords(id: ID, childrenMap: Map<ID | null, Chapter[]>): number {
-  let total = 0
-  for (const child of childrenMap.get(id) ?? [])
-    total += child.wordCount + sumWords(child.id, childrenMap)
-  return total
+const KIND_ICON = { chapter: BookOpen, scene: FileText }
+
+function KindIcon({ kind }: { kind: ChapterKind }): React.JSX.Element {
+  const t = useT()
+  const Icon = KIND_ICON[kind]
+  return (
+    <span className="kind" title={t(`kind.${kind}`)}>
+      <Icon />
+    </span>
+  )
 }

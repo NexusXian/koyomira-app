@@ -13,6 +13,17 @@ export function nullableStr(value: unknown, field: string, max?: number): string
   return value === null || value === undefined ? null : str(value, field, max)
 }
 
+/** undefined leaves the field unchanged; null or blank clears it. */
+export function optNullableStr(
+  value: unknown,
+  field: string,
+  max?: number
+): string | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return null
+  return str(value, field, max).trim() || null
+}
+
 export function title(value: unknown, field: string): string {
   const s = str(value, field, 200).trim()
   if (!s) throw new Error(`Invalid ${field}: must not be empty`)

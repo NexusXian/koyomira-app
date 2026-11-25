@@ -2,13 +2,16 @@ import { create } from 'zustand'
 import type {
   Chapter,
   ChapterCreateInput,
+  ChapterPatch,
   Character,
   CharacterInput,
   ID,
   MoveDirection,
   Project,
   ScriptLineDraft,
-  SnapshotMeta
+  SnapshotMeta,
+  Variable,
+  VariableInput
 } from '../../../shared/types'
 import { useOutline } from './outline'
 import { askText } from './prompt'
@@ -23,6 +26,7 @@ interface WorkspaceState {
   activeProjectId: ID | null
   chapters: Chapter[]
   characters: Character[]
+  variables: Variable[]
   activeChapterId: ID | null
   lines: ScriptLineDraft[]
   snapshots: SnapshotMeta[]
@@ -42,10 +46,18 @@ interface WorkspaceState {
   moveChapter(id: ID, direction: MoveDirection): Promise<void>
   removeChapter(id: ID): Promise<void>
   openChapter(id: ID | null): Promise<void>
+  updateSceneMarkers(
+    id: ID,
+    patch: Pick<ChapterPatch, 'endingType' | 'endingName' | 'routeName'>
+  ): Promise<boolean>
 
   createCharacter(input: CharacterInput): Promise<boolean>
   updateCharacter(id: ID, input: CharacterInput): Promise<boolean>
   removeCharacter(id: ID): Promise<void>
+
+  createVariable(input: VariableInput): Promise<boolean>
+  updateVariable(id: ID, input: VariableInput): Promise<boolean>
+  removeVariable(id: ID): Promise<void>
 
   setLines(lines: ScriptLineDraft[]): void
   flush(): Promise<boolean>
@@ -109,6 +121,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     activeProjectId: null,
     chapters: [],
     characters: [],
+    variables: [],
     activeChapterId: null,
     lines: [],
     snapshots: [],
@@ -139,6 +152,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
             activeProjectId: null,
             chapters: [],
             characters: [],
+            variables: [],
             activeChapterId: null,
             lines: [],
             snapshots: []
@@ -152,14 +166,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     openProject: (id) =>
       guarded(async () => {
         if (!(await get().flush())) return
-        const [chapters, characters] = await Promise.all([
+        const [chapters, characters, variables] = await Promise.all([
           window.api.chapters.list(id),
-          window.api.characters.list(id)
+          window.api.characters.list(id),
+          window.api.variables.list(id)
         ])
         set({
           activeProjectId: id,
           chapters,
           characters,
+          variables,
           activeChapterId: null,
           lines: [],
           snapshots: []
@@ -229,6 +245,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         await refreshSnapshots()
       }).then(() => {}),
 
+    updateSceneMarkers: async (id, patch) => {
+      const updated = await guarded(async () => {
+        const chapter = await window.api.chapters.update(id, patch)
+        set((s) => ({ chapters: s.chapters.map((c) => (c.id === id ? chapter : c)) }))
+        return true
+      })
+      return updated ?? false
+    },
+
     createCharacter: async (input) => {
       const projectId = get().activeProjectId
       if (!projectId) return false
@@ -259,6 +284,39 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           lines: s.lines.map((l) =>
             l.characterId === id ? { ...l, characterId: null, monologue: false } : l
           )
+        }))
+      }).then(() => {}),
+
+    createVariable: async (input) => {
+      const projectId = get().activeProjectId
+      if (!projectId) return false
+      const created = await guarded(async () => {
+        const variable = await window.api.variables.create(projectId, input)
+        set((s) => ({ variables: [...s.variables, variable] }))
+        return true
+      })
+      return created ?? false
+    },
+
+    updateVariable: async (id, input) => {
+      const updated = await guarded(async () => {
+        const variable = await window.api.variables.update(id, input)
+        set((s) => ({ variables: s.variables.map((v) => (v.id === id ? variable : v)) }))
+        return true
+      })
+      return updated ?? false
+    },
+
+    removeVariable: (id) =>
+      guarded(async () => {
+        // Main strips the variable's rules from saved lines, so save first and reload after.
+        if (!(await get().flush())) return
+        await window.api.variables.remove(id)
+        const chapterId = get().activeChapterId
+        const lines = chapterId ? await window.api.lines.list(chapterId) : []
+        set((s) => ({
+          variables: s.variables.filter((v) => v.id !== id),
+          lines: chapterId === s.activeChapterId ? lines : s.lines
         }))
       }).then(() => {}),
 

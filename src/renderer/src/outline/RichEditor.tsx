@@ -4,6 +4,23 @@ import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
+import {
+  Bold,
+  Heading1,
+  Heading2,
+  Heading3,
+  Italic,
+  List,
+  ListOrdered,
+  ListTodo,
+  Minus,
+  Quote,
+  Redo2,
+  SquareCode,
+  Strikethrough,
+  Undo2,
+  type LucideIcon
+} from 'lucide-react'
 import type { MessageKey } from '../../../shared/messages'
 import { useT } from '../stores/settings'
 
@@ -52,7 +69,7 @@ export function RichEditor({ value, revision, onChange }: Props): React.JSX.Elem
 
 interface ToolDef {
   key: string
-  label: string
+  icon: LucideIcon
   title: MessageKey
   vars?: Record<string, number>
   run(e: Editor): void
@@ -62,7 +79,7 @@ interface ToolDef {
 const TOOLS: Array<ToolDef | 'sep'> = [
   ...[1, 2, 3].map((level): ToolDef => ({
     key: `h${level}`,
-    label: `H${level}`,
+    icon: [Heading1, Heading2, Heading3][level - 1],
     title: 'outline.tool.heading',
     vars: { n: level },
     run: (e) =>
@@ -76,21 +93,21 @@ const TOOLS: Array<ToolDef | 'sep'> = [
   'sep',
   {
     key: 'bold',
-    label: 'B',
+    icon: Bold,
     title: 'outline.tool.bold',
     run: (e) => e.chain().focus().toggleBold().run(),
     active: (e) => e.isActive('bold')
   },
   {
     key: 'italic',
-    label: 'I',
+    icon: Italic,
     title: 'outline.tool.italic',
     run: (e) => e.chain().focus().toggleItalic().run(),
     active: (e) => e.isActive('italic')
   },
   {
     key: 'strike',
-    label: 'S',
+    icon: Strikethrough,
     title: 'outline.tool.strike',
     run: (e) => e.chain().focus().toggleStrike().run(),
     active: (e) => e.isActive('strike')
@@ -98,21 +115,21 @@ const TOOLS: Array<ToolDef | 'sep'> = [
   'sep',
   {
     key: 'bullet',
-    label: '•',
+    icon: List,
     title: 'outline.tool.bulletList',
     run: (e) => e.chain().focus().toggleBulletList().run(),
     active: (e) => e.isActive('bulletList')
   },
   {
     key: 'ordered',
-    label: '1.',
+    icon: ListOrdered,
     title: 'outline.tool.orderedList',
     run: (e) => e.chain().focus().toggleOrderedList().run(),
     active: (e) => e.isActive('orderedList')
   },
   {
     key: 'task',
-    label: '☑',
+    icon: ListTodo,
     title: 'outline.tool.taskList',
     run: (e) => e.chain().focus().toggleTaskList().run(),
     active: (e) => e.isActive('taskList')
@@ -120,34 +137,34 @@ const TOOLS: Array<ToolDef | 'sep'> = [
   'sep',
   {
     key: 'quote',
-    label: '❝',
+    icon: Quote,
     title: 'outline.tool.quote',
     run: (e) => e.chain().focus().toggleBlockquote().run(),
     active: (e) => e.isActive('blockquote')
   },
   {
     key: 'code',
-    label: '</>',
+    icon: SquareCode,
     title: 'outline.tool.codeBlock',
     run: (e) => e.chain().focus().toggleCodeBlock().run(),
     active: (e) => e.isActive('codeBlock')
   },
   {
     key: 'hr',
-    label: '―',
+    icon: Minus,
     title: 'outline.tool.divider',
     run: (e) => e.chain().focus().setHorizontalRule().run()
   },
   'sep',
   {
     key: 'undo',
-    label: '↶',
+    icon: Undo2,
     title: 'outline.tool.undo',
     run: (e) => e.chain().focus().undo().run()
   },
   {
     key: 'redo',
-    label: '↷',
+    icon: Redo2,
     title: 'outline.tool.redo',
     run: (e) => e.chain().focus().redo().run()
   }
@@ -172,11 +189,12 @@ function Toolbar({ editor }: { editor: Editor }): React.JSX.Element {
             type="button"
             className={`tool-btn ${active[i] ? 'active' : ''}`}
             title={t(tool.title, tool.vars)}
+            aria-label={t(tool.title, tool.vars)}
             aria-pressed={tool.active ? active[i] : undefined}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => tool.run(editor)}
           >
-            {tool.label}
+            <tool.icon />
           </button>
         )
       )}

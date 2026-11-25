@@ -11,9 +11,8 @@ import { toChapter, type ChapterRow } from './rows'
 
 // Allowed parent kinds for each node kind; null means the project root.
 const ALLOWED_PARENTS: Record<ChapterKind, Array<ChapterKind | null>> = {
-  volume: [null],
-  chapter: [null, 'volume'],
-  scene: [null, 'volume', 'chapter']
+  chapter: [null],
+  scene: [null, 'chapter']
 }
 
 export function listChapters(projectId: string): Chapter[] {
@@ -62,15 +61,27 @@ export function createChapter(input: ChapterCreateInput): Chapter {
 
 export function updateChapter(id: string, patch: ChapterPatch): Chapter {
   const current = getChapter(id)
+  const touchesMarkers =
+    patch.endingType !== undefined ||
+    patch.endingName !== undefined ||
+    patch.routeName !== undefined
+  if (touchesMarkers && current.kind !== 'scene') {
+    throw new Error('Only scenes can be marked as endings or route starts')
+  }
+  const pick = <T>(value: T | undefined, fallback: T): T => (value !== undefined ? value : fallback)
   const now = Date.now()
   getDb()
     .prepare(
-      `UPDATE chapters SET title = ?, summary = ?, updated_at = ?, version = version + 1
+      `UPDATE chapters SET title = ?, summary = ?, ending_type = ?, ending_name = ?, route_name = ?,
+         updated_at = ?, version = version + 1
        WHERE id = ?`
     )
     .run(
       patch.title ?? current.title,
-      patch.summary !== undefined ? patch.summary : (current.summary ?? null),
+      pick(patch.summary, current.summary ?? null),
+      pick(patch.endingType, current.endingType ?? null),
+      pick(patch.endingName, current.endingName ?? null),
+      pick(patch.routeName, current.routeName ?? null),
       now,
       id
     )

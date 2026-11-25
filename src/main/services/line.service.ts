@@ -4,6 +4,17 @@ import { countWords } from '../../shared/wordCount'
 import { getChapter, touchProject } from './chapter.service'
 import { toLine, type LineRow } from './rows'
 
+/** Every line of the project, ordered by scene then position; used by the flow chart. */
+export function listProjectLines(projectId: string): ScriptLine[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT l.* FROM script_lines l JOIN chapters c ON c.id = l.chapter_id
+       WHERE c.project_id = ? ORDER BY l.chapter_id, l.order_index`
+    )
+    .all(projectId) as LineRow[]
+  return rows.map(toLine)
+}
+
 export function listLines(chapterId: string): ScriptLine[] {
   const rows = getDb()
     .prepare('SELECT * FROM script_lines WHERE chapter_id = ? ORDER BY order_index')
@@ -40,18 +51,45 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
     }
   }
 
+  // Targets and variables may dangle (deleted later; the UI flags them) but never point elsewhere.
+  const foreignChapter = db.prepare(
+    "SELECT 1 FROM chapters WHERE id = ? AND (project_id != ? OR kind != 'scene')"
+  )
+  const foreignVariable = db.prepare('SELECT 1 FROM variables WHERE id = ? AND project_id != ?')
+  for (const d of drafts) {
+    const targets = [d.jumpTargetChapterId, ...(d.options ?? []).map((o) => o.targetChapterId)]
+    for (const target of targets) {
+      if (target && foreignChapter.get(target, chapter.projectId)) {
+        throw new Error(`Jump target ${target} is not a scene of this project`)
+      }
+    }
+    const rules = [
+      ...(d.conditions ?? []),
+      ...(d.effects ?? []),
+      ...(d.options ?? []).flatMap((o) => [...(o.conditions ?? []), ...(o.effects ?? [])])
+    ]
+    for (const rule of rules) {
+      if (foreignVariable.get(rule.variableId, chapter.projectId)) {
+        throw new Error(`Variable ${rule.variableId} does not belong to this project`)
+      }
+    }
+  }
+
   const owner = db.prepare('SELECT chapter_id FROM script_lines WHERE id = ?')
   const insert = db.prepare(
     `INSERT INTO script_lines (id, chapter_id, order_index, type, character_id, monologue,
-       emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note, created_at, updated_at, version)
+       emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note,
+       conditions_json, effects_json, created_at, updated_at, version)
      VALUES (@id, @chapter_id, @order_index, @type, @character_id, @monologue,
-       @emotion_label, @content, @stage_tag, @options_json, @jump_target_chapter_id, @jump_note, @created_at, @updated_at, 1)`
+       @emotion_label, @content, @stage_tag, @options_json, @jump_target_chapter_id, @jump_note,
+       @conditions_json, @effects_json, @created_at, @updated_at, 1)`
   )
   const update = db.prepare(
     `UPDATE script_lines SET order_index = @order_index, type = @type, character_id = @character_id,
        monologue = @monologue, emotion_label = @emotion_label, content = @content, stage_tag = @stage_tag,
        options_json = @options_json, jump_target_chapter_id = @jump_target_chapter_id,
-       jump_note = @jump_note, updated_at = @updated_at, version = version + 1
+       jump_note = @jump_note, conditions_json = @conditions_json, effects_json = @effects_json,
+       updated_at = @updated_at, version = version + 1
      WHERE id = @id`
   )
   const remove = db.prepare('DELETE FROM script_lines WHERE id = ?')
@@ -72,6 +110,8 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
         options_json: d.options ? JSON.stringify(d.options) : null,
         jump_target_chapter_id: d.jumpTargetChapterId ?? null,
         jump_note: d.jumpNote ?? null,
+        conditions_json: d.conditions?.length ? JSON.stringify(d.conditions) : null,
+        effects_json: d.effects?.length ? JSON.stringify(d.effects) : null,
         created_at: now,
         updated_at: now
       }
@@ -106,7 +146,9 @@ const COMPARED: Array<keyof LineRow> = [
   'stage_tag',
   'options_json',
   'jump_target_chapter_id',
-  'jump_note'
+  'jump_note',
+  'conditions_json',
+  'effects_json'
 ]
 
 function lineChanged(prev: LineRow, next: Record<string, unknown>): boolean {

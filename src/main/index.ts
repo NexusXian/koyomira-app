@@ -34,7 +34,8 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
-      sandbox: true
+      sandbox: true,
+      zoomFactor: getSettings().uiScale
     }
   })
 
@@ -97,7 +98,8 @@ app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.koyomira.app')
 
   app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
+    // zoom: true lets Cmd/Ctrl+- reach the View menu's zoom items.
+    optimizer.watchWindowShortcuts(window, { zoom: true })
   })
 
   loadSettings()

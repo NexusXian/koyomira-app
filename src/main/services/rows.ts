@@ -4,12 +4,17 @@ import type {
   ChapterKind,
   ChapterSnapshot,
   ChoiceOption,
+  Condition,
+  Effect,
+  EndingType,
   Outline,
   Project,
   ScriptLine,
   ScriptLineType,
   SnapshotMeta,
-  SnapshotReason
+  SnapshotReason,
+  Variable,
+  VariableType
 } from '../../shared/types'
 
 export interface ProjectRow {
@@ -32,6 +37,9 @@ export interface ChapterRow {
   summary: string | null
   order_index: number
   word_count: number
+  ending_type: EndingType | null
+  ending_name: string | null
+  route_name: string | null
   created_at: number
   updated_at: number
   version: number
@@ -65,6 +73,8 @@ export interface LineRow {
   options_json: string | null
   jump_target_chapter_id: string | null
   jump_note: string | null
+  conditions_json: string | null
+  effects_json: string | null
   created_at: number
   updated_at: number
   version: number
@@ -104,6 +114,9 @@ export function toChapter(r: ChapterRow): Chapter {
     summary: r.summary ?? undefined,
     orderIndex: r.order_index,
     wordCount: r.word_count,
+    endingType: r.ending_type,
+    endingName: r.ending_name ?? undefined,
+    routeName: r.route_name ?? undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version
@@ -141,6 +154,8 @@ export function toLine(r: LineRow): ScriptLine {
     options: r.options_json ? (JSON.parse(r.options_json) as ChoiceOption[]) : undefined,
     jumpTargetChapterId: r.jump_target_chapter_id,
     jumpNote: r.jump_note ?? undefined,
+    conditions: r.conditions_json ? (JSON.parse(r.conditions_json) as Condition[]) : undefined,
+    effects: r.effects_json ? (JSON.parse(r.effects_json) as Effect[]) : undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version
@@ -177,6 +192,34 @@ export function toOutline(r: OutlineRow): Outline {
     id: r.id,
     projectId: r.project_id,
     content: r.content,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface VariableRow {
+  id: string
+  project_id: string
+  name: string
+  type: VariableType
+  default_value: number
+  description: string | null
+  order_index: number
+  created_at: number
+  updated_at: number
+  version: number
+}
+
+export function toVariable(r: VariableRow): Variable {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    name: r.name,
+    type: r.type,
+    defaultValue: r.type === 'bool' ? r.default_value !== 0 : r.default_value,
+    description: r.description ?? undefined,
+    orderIndex: r.order_index,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version

@@ -12,7 +12,9 @@ import type {
   ProjectPatch,
   ScriptLine,
   ScriptLineDraft,
-  SnapshotMeta
+  SnapshotMeta,
+  Variable,
+  VariableInput
 } from './types'
 import type { AppSettings } from './settings'
 
@@ -32,6 +34,11 @@ export const IPC = {
   characterCreate: 'character:create',
   characterUpdate: 'character:update',
   characterRemove: 'character:remove',
+  variableList: 'variable:list',
+  variableCreate: 'variable:create',
+  variableUpdate: 'variable:update',
+  variableRemove: 'variable:remove',
+  projectLines: 'line:list-project',
   outlineGet: 'outline:get',
   outlineSave: 'outline:save',
   lineList: 'line:list',
@@ -47,7 +54,8 @@ export const IPC = {
   menuCommand: 'app:menu-command'
 } as const
 
-export type MenuCommand = 'newProject' | 'importProject' | 'save' | 'exportProject'
+export type MenuCommand =
+  'newProject' | 'importProject' | 'save' | 'exportProject' | 'zoomIn' | 'zoomOut' | 'zoomReset'
 
 export interface RestoreResult {
   chapter: Chapter
@@ -79,6 +87,12 @@ export interface KoyomiraApi {
     update(id: ID, input: CharacterInput): Promise<Character>
     remove(id: ID): Promise<void>
   }
+  variables: {
+    list(projectId: ID): Promise<Variable[]>
+    create(projectId: ID, input: VariableInput): Promise<Variable>
+    update(id: ID, input: VariableInput): Promise<Variable>
+    remove(id: ID): Promise<void>
+  }
   outlines: {
     get(projectId: ID): Promise<Outline | null>
     save(projectId: ID, content: string): Promise<Outline>
@@ -86,6 +100,8 @@ export interface KoyomiraApi {
   lines: {
     list(chapterId: ID): Promise<ScriptLine[]>
     save(chapterId: ID, lines: ScriptLineDraft[]): Promise<Chapter>
+    /** All lines of a project, for the flow chart. */
+    listProject(projectId: ID): Promise<ScriptLine[]>
   }
   snapshots: {
     list(chapterId: ID): Promise<SnapshotMeta[]>

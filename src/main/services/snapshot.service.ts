@@ -84,6 +84,8 @@ function toDraft(line: ScriptLine): ScriptLineDraft {
     stageTag: line.stageTag,
     options: line.options,
     jumpTargetChapterId: line.jumpTargetChapterId,
-    jumpNote: line.jumpNote
+    jumpNote: line.jumpNote,
+    conditions: line.conditions,
+    effects: line.effects
   }
 }

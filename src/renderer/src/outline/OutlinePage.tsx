@@ -1,3 +1,4 @@
+import { Columns3, FileCode, FileText, Network, X, type LucideIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import type { MessageKey } from '../../../shared/messages'
 import { OUTLINE_VIEWS, useOutline, type OutlineView } from '../stores/outline'
@@ -12,6 +13,13 @@ const STATUS_KEY: Record<SaveStatus, MessageKey> = {
   pending: 'editor.pending',
   saving: 'editor.saving',
   error: 'editor.error'
+}
+
+const VIEW_ICON: Record<OutlineView, LucideIcon> = {
+  rich: FileText,
+  markdown: FileCode,
+  mindmap: Network,
+  board: Columns3
 }
 
 const VIEW_KEY: Record<OutlineView, MessageKey> = {
@@ -48,20 +56,25 @@ export function OutlinePage({ onClose }: { onClose(): void }): React.JSX.Element
           {project && <span className="outline-project"> · {project.title}</span>}
         </h2>
         <div className="segmented" role="radiogroup" aria-label={t('outline.views')}>
-          {OUTLINE_VIEWS.map((view) => (
-            <button
-              key={view}
-              role="radio"
-              aria-checked={outline.view === view}
-              className={outline.view === view ? 'selected' : ''}
-              onClick={() => switchView(view)}
-            >
-              {t(VIEW_KEY[view])}
-            </button>
-          ))}
+          {OUTLINE_VIEWS.map((view) => {
+            const Icon = VIEW_ICON[view]
+            return (
+              <button
+                key={view}
+                role="radio"
+                aria-checked={outline.view === view}
+                className={outline.view === view ? 'selected' : ''}
+                onClick={() => switchView(view)}
+              >
+                <Icon />
+                {t(VIEW_KEY[view])}
+              </button>
+            )
+          })}
         </div>
         <span className={`save-status ${outline.status}`}>{t(STATUS_KEY[outline.status])}</span>
         <button className="ghost" onClick={onClose}>
+          <X />
           {t('common.close')}
         </button>
       </div>

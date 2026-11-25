@@ -1,5 +1,13 @@
-export function countWords(lines: ReadonlyArray<{ content: string }>): number {
+export function countWords(
+  lines: ReadonlyArray<{ content: string; options?: ReadonlyArray<{ text: string }> }>
+): number {
   let total = 0
-  for (const line of lines) total += line.content.replace(/\s/g, '').length
+  const add = (text: string): void => {
+    total += text.replace(/\s/g, '').length
+  }
+  for (const line of lines) {
+    add(line.content)
+    for (const option of line.options ?? []) add(option.text)
+  }
   return total
 }

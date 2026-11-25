@@ -86,5 +86,87 @@ export const migrations: string[] = [
     updated_at INTEGER NOT NULL,
     version INTEGER NOT NULL DEFAULT 1
   );
+  `,
+  `
+  ALTER TABLE chapters ADD COLUMN ending_type TEXT
+    CHECK (ending_type IN ('good', 'normal', 'bad', 'true'));
+  ALTER TABLE chapters ADD COLUMN ending_name TEXT;
+  ALTER TABLE chapters ADD COLUMN route_name TEXT;
+
+  CREATE TABLE variables (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('bool', 'number')),
+    default_value REAL NOT NULL DEFAULT 0,
+    description TEXT,
+    order_index INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (project_id, name)
+  );
+  CREATE INDEX idx_variables_project ON variables(project_id, order_index);
+
+  -- SQLite cannot change a CHECK constraint in place; rebuild script_lines to allow 'set' lines.
+  CREATE TABLE script_lines_v5 (
+    id TEXT PRIMARY KEY,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    order_index INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('dialogue', 'stage', 'choice', 'jump', 'set')),
+    character_id TEXT,
+    monologue INTEGER NOT NULL DEFAULT 0,
+    emotion_label TEXT,
+    content TEXT NOT NULL DEFAULT '',
+    stage_tag TEXT,
+    options_json TEXT,
+    jump_target_chapter_id TEXT,
+    jump_note TEXT,
+    conditions_json TEXT,
+    effects_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  INSERT INTO script_lines_v5 (id, chapter_id, order_index, type, character_id, monologue,
+    emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note,
+    created_at, updated_at, version)
+  SELECT id, chapter_id, order_index, type, character_id, monologue,
+    emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note,
+    created_at, updated_at, version
+  FROM script_lines;
+  DROP TABLE script_lines;
+  ALTER TABLE script_lines_v5 RENAME TO script_lines;
+  CREATE INDEX idx_script_lines_chapter ON script_lines(chapter_id, order_index);
+  `,
+  `
+  -- Volumes and chapters are one level now. A volume without chapters becomes a chapter; one that
+  -- holds chapters dissolves and they take its place, carrying its name in their title.
+  UPDATE chapters SET kind = 'chapter'
+  WHERE kind = 'volume'
+    AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.parent_id = chapters.id AND c.kind = 'chapter');
+
+  UPDATE chapters
+  SET parent_id = (SELECT parent_id FROM chapters v WHERE v.id = chapters.parent_id),
+      order_index = (SELECT order_index FROM chapters v WHERE v.id = chapters.parent_id) * 1000000 + order_index,
+      title = CASE chapters.kind
+        WHEN 'chapter' THEN substr((SELECT title FROM chapters v WHERE v.id = chapters.parent_id) || ' · ' || title, 1, 200)
+        ELSE title
+      END
+  WHERE parent_id IN (SELECT id FROM chapters WHERE kind = 'volume');
+
+  DELETE FROM chapters
+  WHERE kind = 'volume' AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.parent_id = chapters.id);
+
+  -- Compacts the indices; the multiplied ones keep a hoisted node in its volume's place.
+  UPDATE chapters SET order_index = r.rank FROM (
+    SELECT id,
+           ROW_NUMBER() OVER (
+             PARTITION BY project_id, parent_id
+             ORDER BY CASE WHEN order_index < 1000000 THEN order_index * 1000000 ELSE order_index END, id
+           ) - 1 AS rank
+    FROM chapters
+  ) AS r
+  WHERE chapters.id = r.id;
   `
 ]

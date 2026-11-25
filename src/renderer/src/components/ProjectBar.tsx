@@ -1,6 +1,17 @@
 import { promptNewProject, useWorkspace } from '../stores/workspace'
 import { askText } from '../stores/prompt'
 import { useT } from '../stores/settings'
+import {
+  BookOpen,
+  Download,
+  Ellipsis,
+  FilePlus2,
+  FolderInput,
+  Pencil,
+  Plus,
+  Trash2
+} from 'lucide-react'
+import { MenuButton } from './Menu'
 
 export function ProjectBar({ onOpen }: { onOpen(): void }): React.JSX.Element {
   const t = useT()
@@ -16,26 +27,29 @@ export function ProjectBar({ onOpen }: { onOpen(): void }): React.JSX.Element {
     <section className="side-section">
       <div className="side-heading">
         <span>{t('project.heading')}</span>
-      </div>
-      <div className="project-actions">
-        <button
-          className="project-action primary-action"
-          onClick={async () => {
-            if (await promptNewProject()) onOpen()
-          }}
+        <MenuButton
+          className="icon-btn add-btn"
+          title={t('project.add')}
+          align="end"
+          items={[
+            {
+              key: 'new',
+              label: t('project.new'),
+              description: t('project.newDesc'),
+              icon: <FilePlus2 />,
+              onSelect: async () => (await promptNewProject()) && onOpen()
+            },
+            {
+              key: 'import',
+              label: t('project.import'),
+              description: t('project.importDesc'),
+              icon: <FolderInput />,
+              onSelect: async () => (await importProject()) && onOpen()
+            }
+          ]}
         >
-          <span className="plus">+</span>
-          {t('project.new')}
-        </button>
-        <button
-          className="project-action"
-          onClick={async () => {
-            if (await importProject()) onOpen()
-          }}
-          title={t('project.import')}
-        >
-          {t('project.import')}
-        </button>
+          <Plus />
+        </MenuButton>
       </div>
       {projects.length === 0 && <p className="muted">{t('project.empty')}</p>}
       <ul className="side-list">
@@ -48,39 +62,46 @@ export function ProjectBar({ onOpen }: { onOpen(): void }): React.JSX.Element {
                 void openProject(p.id)
               }}
             >
-              <span className="dot" />
-              {p.title}
+              <span className="project-icon">
+                <BookOpen />
+              </span>
+              <span className="side-item-text">{p.title}</span>
             </button>
-            <span className="row-actions">
-              <button
-                className="icon-btn"
-                title={t('project.export')}
-                onClick={() => void exportProject(p.id)}
-              >
-                ⤓
-              </button>
-              <button
-                className="icon-btn"
-                title={t('common.rename')}
-                onClick={async () => {
-                  const title = await askText(t('project.namePrompt'), p.title)
-                  if (title) await renameProject(p.id, title)
-                }}
-              >
-                ✎
-              </button>
-              <button
-                className="icon-btn danger"
-                title={t('common.delete')}
-                onClick={() => {
-                  if (window.confirm(t('project.confirmDelete', { name: p.title }))) {
-                    void removeProject(p.id)
+            <MenuButton
+              className="icon-btn row-more"
+              title={t('project.more')}
+              align="end"
+              items={[
+                {
+                  key: 'rename',
+                  label: t('common.rename'),
+                  icon: <Pencil />,
+                  onSelect: async () => {
+                    const title = await askText(t('project.namePrompt'), p.title)
+                    if (title) await renameProject(p.id, title)
                   }
-                }}
-              >
-                ✕
-              </button>
-            </span>
+                },
+                {
+                  key: 'export',
+                  label: t('project.export'),
+                  icon: <Download />,
+                  onSelect: () => exportProject(p.id)
+                },
+                {
+                  key: 'delete',
+                  label: t('common.delete'),
+                  icon: <Trash2 />,
+                  danger: true,
+                  onSelect: () => {
+                    if (window.confirm(t('project.confirmDelete', { name: p.title }))) {
+                      void removeProject(p.id)
+                    }
+                  }
+                }
+              ]}
+            >
+              <Ellipsis />
+            </MenuButton>
           </li>
         ))}
       </ul>

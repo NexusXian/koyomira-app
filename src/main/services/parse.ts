@@ -2,14 +2,29 @@ import type {
   ChapterKind,
   CharacterInput,
   ChoiceOption,
+  Condition,
+  ConditionOp,
+  Effect,
+  EffectOp,
+  EndingType,
   ScriptLineDraft,
-  ScriptLineType
+  ScriptLineType,
+  VariableInput,
+  VariableType,
+  VariableValue
 } from '../../shared/types'
 import { arr, nullableStr, obj, oneOf, optBool, optStr, str, title } from './validate'
 
 // Shared by IPC handlers and project import: both receive untrusted data.
-export const KINDS: readonly ChapterKind[] = ['volume', 'chapter', 'scene']
-const LINE_TYPES: readonly ScriptLineType[] = ['dialogue', 'stage', 'choice', 'jump']
+export const KINDS: readonly ChapterKind[] = ['chapter', 'scene']
+const LINE_TYPES: readonly ScriptLineType[] = ['dialogue', 'stage', 'choice', 'jump', 'set']
+export const ENDING_TYPES: readonly EndingType[] = ['good', 'normal', 'bad', 'true']
+const VARIABLE_TYPES: readonly VariableType[] = ['bool', 'number']
+const CONDITION_OPS: readonly ConditionOp[] = ['eq', 'ne', 'gt', 'ge', 'lt', 'le']
+const EFFECT_OPS: readonly EffectOp[] = ['set', 'add', 'sub']
+const MAX_RULES = 50
+// Variable names follow identifier rules so they export cleanly to script engines.
+const VARIABLE_NAME = /^[A-Za-z_\u3040-\u30ff\u3400-\u9fff][\w\u3040-\u30ff\u3400-\u9fff]*$/
 
 export const id = (v: unknown, field = 'id'): string => str(v, field, 64)
 
@@ -51,8 +66,52 @@ export function parseDraft(value: unknown, index: number): ScriptLineDraft {
     stageTag: optStr(o.stageTag, 'stageTag', 100),
     options: o.options === undefined ? undefined : arr(o.options, 'options', 100).map(parseOption),
     jumpTargetChapterId: nullableStr(o.jumpTargetChapterId, 'jumpTargetChapterId', 64),
-    jumpNote: optStr(o.jumpNote, 'jumpNote', 1000)
+    jumpNote: optStr(o.jumpNote, 'jumpNote', 1000),
+    conditions: parseRules(o.conditions, 'conditions', parseCondition),
+    effects: parseRules(o.effects, 'effects', parseEffect)
   }
+}
+
+function parseRules<T>(value: unknown, field: string, parse: (v: unknown) => T): T[] | undefined {
+  return value === undefined ? undefined : arr(value, field, MAX_RULES).map(parse)
+}
+
+function parseValue(value: unknown, field: string): VariableValue {
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  throw new Error(`Invalid ${field}: expected boolean or finite number`)
+}
+
+function parseCondition(value: unknown): Condition {
+  const o = obj(value, 'condition')
+  return {
+    variableId: id(o.variableId, 'condition.variableId'),
+    op: oneOf(o.op, CONDITION_OPS, 'condition.op'),
+    value: parseValue(o.value, 'condition.value')
+  }
+}
+
+function parseEffect(value: unknown): Effect {
+  const o = obj(value, 'effect')
+  return {
+    variableId: id(o.variableId, 'effect.variableId'),
+    op: oneOf(o.op, EFFECT_OPS, 'effect.op'),
+    value: parseValue(o.value, 'effect.value')
+  }
+}
+
+export function parseVariable(value: unknown): VariableInput {
+  const o = obj(value, 'variable')
+  const name = title(o.name, 'name')
+  if (name.length > 64 || !VARIABLE_NAME.test(name)) {
+    throw new Error('Invalid variable name: use letters, digits and _, not starting with a digit')
+  }
+  const type = oneOf(o.type, VARIABLE_TYPES, 'type')
+  const defaultValue = parseValue(o.defaultValue, 'defaultValue')
+  if (typeof defaultValue !== (type === 'bool' ? 'boolean' : 'number')) {
+    throw new Error(`Invalid defaultValue: expected ${type === 'bool' ? 'boolean' : 'number'}`)
+  }
+  return { name, type, defaultValue, description: optStr(o.description, 'description', 2000) }
 }
 
 function parseOption(value: unknown): ChoiceOption {
@@ -61,6 +120,8 @@ function parseOption(value: unknown): ChoiceOption {
     id: id(o.id, 'option.id'),
     text: str(o.text, 'option.text', 1000),
     targetChapterId: nullableStr(o.targetChapterId, 'option.targetChapterId', 64),
-    conditionNote: optStr(o.conditionNote, 'option.conditionNote', 1000)
+    conditionNote: optStr(o.conditionNote, 'option.conditionNote', 1000),
+    conditions: parseRules(o.conditions, 'option.conditions', parseCondition),
+    effects: parseRules(o.effects, 'option.effects', parseEffect)
   }
 }

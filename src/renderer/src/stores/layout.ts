@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import type { ID } from '../../../shared/types'
 
 export type Side = 'left' | 'right'
 
@@ -15,8 +16,13 @@ const STORAGE_KEY = 'koyomira.layout'
 
 interface LayoutState {
   widths: Record<Side, number>
+  collapsed: Record<Side, boolean>
+  /** Chapters whose scenes are hidden in the sidebar tree. */
+  folded: ID[]
   setWidth(side: Side, width: number, max?: number): void
   resetWidth(side: Side): void
+  toggleCollapsed(side: Side): void
+  toggleFolded(id: ID): void
 }
 
 function clamp(side: Side, width: number, cap = Infinity): number {
@@ -24,25 +30,35 @@ function clamp(side: Side, width: number, cap = Infinity): number {
   return Math.round(Math.max(min, Math.min(max, cap, width)))
 }
 
-function load(): Record<Side, number> {
-  const fallback = { left: WIDTH_LIMITS.left.initial, right: WIDTH_LIMITS.right.initial }
+function load(): Pick<LayoutState, 'widths' | 'collapsed' | 'folded'> {
+  const widths = { left: WIDTH_LIMITS.left.initial, right: WIDTH_LIMITS.right.initial }
+  const collapsed = { left: false, right: false }
+  let folded: ID[] = []
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<
       Record<Side, unknown>
-    >
-    return {
-      left: typeof saved.left === 'number' ? clamp('left', saved.left) : fallback.left,
-      right: typeof saved.right === 'number' ? clamp('right', saved.right) : fallback.right
+    > & { collapsed?: Partial<Record<Side, unknown>>; folded?: unknown }
+    for (const side of ['left', 'right'] as const) {
+      const width = saved[side]
+      if (typeof width === 'number') widths[side] = clamp(side, width)
+      collapsed[side] = saved.collapsed?.[side] === true
     }
+    folded = Array.isArray(saved.folded)
+      ? saved.folded.filter((x): x is ID => typeof x === 'string')
+      : []
   } catch {
-    return fallback
+    // Corrupt storage falls back to the defaults.
   }
+  return { widths, collapsed, folded }
 }
 
 export const useLayout = create<LayoutState>((set, get) => {
-  const persist = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(get().widths))
+  const persist = (): void => {
+    const { widths, collapsed, folded } = get()
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...widths, collapsed, folded }))
+  }
   return {
-    widths: load(),
+    ...load(),
     setWidth: (side, width, max) => {
       set((s) => ({ widths: { ...s.widths, [side]: clamp(side, width, max) } }))
       persist()
@@ -50,24 +66,34 @@ export const useLayout = create<LayoutState>((set, get) => {
     resetWidth: (side) => {
       set((s) => ({ widths: { ...s.widths, [side]: WIDTH_LIMITS[side].initial } }))
       persist()
+    },
+    toggleCollapsed: (side) => {
+      set((s) => ({ collapsed: { ...s.collapsed, [side]: !s.collapsed[side] } }))
+      persist()
+    },
+    toggleFolded: (id) => {
+      set((s) => ({
+        folded: s.folded.includes(id) ? s.folded.filter((x) => x !== id) : [...s.folded, id]
+      }))
+      persist()
     }
   }
 })
 
-/** Shrinks the panels (right first, then left) so the editor keeps MAIN_MIN_WIDTH. */
+/** Shrinks the visible panels (right first, then left) so the editor keeps MAIN_MIN_WIDTH. */
 export function fitWidths(
   widths: Record<Side, number>,
   viewport: number,
-  rightVisible: boolean
+  visible: Record<Side, boolean>
 ): Record<Side, number> {
   let { left, right } = widths
-  let overflow = left + (rightVisible ? right : 0) + MAIN_MIN_WIDTH - viewport
-  if (overflow > 0 && rightVisible) {
+  let overflow = (visible.left ? left : 0) + (visible.right ? right : 0) + MAIN_MIN_WIDTH - viewport
+  if (overflow > 0 && visible.right) {
     const cut = Math.min(overflow, right - WIDTH_LIMITS.right.min)
     right -= cut
     overflow -= cut
   }
-  if (overflow > 0) left -= Math.min(overflow, left - WIDTH_LIMITS.left.min)
+  if (overflow > 0 && visible.left) left -= Math.min(overflow, left - WIDTH_LIMITS.left.min)
   return { left, right }
 }
 

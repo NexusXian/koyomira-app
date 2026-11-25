@@ -8,17 +8,24 @@ interface SettingsState {
   update(patch: Partial<AppSettings>): Promise<void>
 }
 
+function applyToDocument(settings: AppSettings): void {
+  const root = document.documentElement
+  root.lang = settings.language
+  root.style.setProperty('--editor-font-size', `${settings.editorFontSize}px`)
+  root.style.setProperty('--ui-scale', String(settings.uiScale))
+}
+
 export const useSettings = create<SettingsState>((set) => ({
   settings: DEFAULT_SETTINGS,
   load: async () => {
     const settings = await window.api.settings.get()
     set({ settings })
-    document.documentElement.lang = settings.language
+    applyToDocument(settings)
   },
   update: async (patch) => {
     const settings = await window.api.settings.update(patch)
     set({ settings })
-    document.documentElement.lang = settings.language
+    applyToDocument(settings)
   }
 }))
 

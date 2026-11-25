@@ -24,13 +24,20 @@ const api: KoyomiraApi = {
     update: (id, input) => ipcRenderer.invoke(IPC.characterUpdate, id, input),
     remove: (id) => ipcRenderer.invoke(IPC.characterRemove, id)
   },
+  variables: {
+    list: (projectId) => ipcRenderer.invoke(IPC.variableList, projectId),
+    create: (projectId, input) => ipcRenderer.invoke(IPC.variableCreate, projectId, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.variableUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.variableRemove, id)
+  },
   outlines: {
     get: (projectId) => ipcRenderer.invoke(IPC.outlineGet, projectId),
     save: (projectId, content) => ipcRenderer.invoke(IPC.outlineSave, projectId, content)
   },
   lines: {
     list: (chapterId) => ipcRenderer.invoke(IPC.lineList, chapterId),
-    save: (chapterId, lines) => ipcRenderer.invoke(IPC.lineSave, chapterId, lines)
+    save: (chapterId, lines) => ipcRenderer.invoke(IPC.lineSave, chapterId, lines),
+    listProject: (projectId) => ipcRenderer.invoke(IPC.projectLines, projectId)
   },
   snapshots: {
     list: (chapterId) => ipcRenderer.invoke(IPC.snapshotList, chapterId),

@@ -1,3 +1,4 @@
+import { Check, ImagePlus, Pencil, Pipette, Trash2, UserPlus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Character, CharacterInput } from '../../../shared/types'
@@ -8,14 +9,26 @@ import { Avatar } from './Avatar'
 
 const PALETTE = [
   '#e0607e',
-  '#4f8fe0',
-  '#e09a3f',
-  '#4fae7c',
-  '#9b6be0',
-  '#3fb3c2',
+  '#f28aa8',
   '#c2564f',
-  '#7a8597'
+  '#e8743b',
+  '#e09a3f',
+  '#d4b13a',
+  '#9cb83f',
+  '#4fae7c',
+  '#2f9e8f',
+  '#3fb3c2',
+  '#4f8fe0',
+  '#3f5fc2',
+  '#7a6be0',
+  '#9b6be0',
+  '#c46bd0',
+  '#a0705a',
+  '#7a8597',
+  '#3d4452'
 ]
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 type Editing = { mode: 'new' } | { mode: 'edit'; character: Character } | null
 
@@ -32,9 +45,10 @@ export function CharacterPanel(): React.JSX.Element {
         <button
           className="icon-btn"
           title={t('character.new')}
+          aria-label={t('character.new')}
           onClick={() => setEditing({ mode: 'new' })}
         >
-          +
+          <UserPlus />
         </button>
       </div>
       {characters.length === 0 && <p className="muted">{t('character.empty')}</p>}
@@ -63,20 +77,22 @@ export function CharacterPanel(): React.JSX.Element {
               <button
                 className="icon-btn"
                 title={t('common.edit')}
+                aria-label={t('common.edit')}
                 onClick={() => setEditing({ mode: 'edit', character: c })}
               >
-                ✎
+                <Pencil />
               </button>
               <button
                 className="icon-btn danger"
                 title={t('common.delete')}
+                aria-label={t('common.delete')}
                 onClick={() => {
                   if (window.confirm(t('character.confirmDelete', { name: c.name }))) {
                     void removeCharacter(c.id)
                   }
                 }}
               >
-                ✕
+                <Trash2 />
               </button>
             </span>
           </li>
@@ -86,7 +102,10 @@ export function CharacterPanel(): React.JSX.Element {
         <CharacterForm
           key={editing.mode === 'edit' ? editing.character.id : 'new'}
           initial={editing.mode === 'edit' ? editing.character : undefined}
-          defaultColor={PALETTE[characters.length % PALETTE.length]}
+          defaultColor={
+            PALETTE.find((p) => !characters.some((c) => c.color.toLowerCase() === p)) ??
+            PALETTE[characters.length % PALETTE.length]
+          }
           onClose={() => setEditing(null)}
         />
       )}
@@ -170,6 +189,7 @@ function CharacterForm({ initial, defaultColor, onClose }: FormProps): React.JSX
             <span>{t('character.image')}</span>
             <div className="row-actions always">
               <button type="button" className="ghost" onClick={() => fileRef.current?.click()}>
+                <ImagePlus />
                 {t(form.avatar ? 'character.imageReplace' : 'character.imageUpload')}
               </button>
               {form.avatar && (
@@ -178,6 +198,7 @@ function CharacterForm({ initial, defaultColor, onClose }: FormProps): React.JSX
                   className="ghost danger"
                   onClick={() => setForm((f) => ({ ...f, avatar: undefined }))}
                 >
+                  <Trash2 />
                   {t('character.imageRemove')}
                 </button>
               )}
@@ -218,35 +239,91 @@ function CharacterForm({ initial, defaultColor, onClose }: FormProps): React.JSX
           {t('character.profile')}
           <textarea value={form.profile} onChange={field('profile')} maxLength={10000} rows={4} />
         </label>
-        <div className="color-row">
+        <div className="color-field">
           <span>{t('character.color')}</span>
-          {PALETTE.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`swatch ${form.color === c ? 'selected' : ''}`}
-              style={{ background: c }}
-              title={c}
-              onClick={() => setForm((f) => ({ ...f, color: c }))}
-            />
-          ))}
-          <input
-            type="color"
-            value={form.color}
-            onChange={field('color')}
-            title={t('character.customColor')}
-          />
+          <ColorPicker value={form.color} onChange={(color) => setForm((f) => ({ ...f, color }))} />
         </div>
         <div className="row-actions modal-actions">
           <button type="button" onClick={onClose}>
+            <X />
             {t('common.cancel')}
           </button>
           <button type="submit" className="primary" disabled={!form.name.trim() || saving}>
+            <Check />
             {t(initial ? 'common.save' : 'common.create')}
           </button>
         </div>
       </form>
     </div>,
     document.body
+  )
+}
+
+function ColorPicker({
+  value,
+  onChange
+}: {
+  value: string
+  onChange(color: string): void
+}): React.JSX.Element {
+  const t = useT()
+  const [draft, setDraft] = useState(value)
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) {
+    setLastValue(value)
+    setDraft(value)
+  }
+  const isCustom = !PALETTE.includes(value.toLowerCase())
+
+  const commitDraft = (text: string): void => {
+    const hex = text.startsWith('#') ? text : `#${text}`
+    if (HEX_COLOR.test(hex)) onChange(hex.toLowerCase())
+  }
+
+  return (
+    <div className="color-picker">
+      <div className="swatch-grid" role="radiogroup" aria-label={t('character.color')}>
+        {PALETTE.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={value.toLowerCase() === c}
+            className={`swatch ${value.toLowerCase() === c ? 'selected' : ''}`}
+            style={{ '--swatch': c } as React.CSSProperties}
+            title={c}
+            onClick={() => onChange(c)}
+          />
+        ))}
+        <label
+          className={`swatch custom ${isCustom ? 'selected' : ''}`}
+          style={isCustom ? ({ '--swatch': value } as React.CSSProperties) : undefined}
+          title={t('character.customColor')}
+        >
+          <Pipette className="custom-icon" />
+          <input
+            type="color"
+            value={value}
+            aria-label={t('character.customColor')}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        </label>
+      </div>
+      <div className="hex-row">
+        <span className="hex-preview" style={{ background: value }} />
+        <input
+          className="hex-input"
+          value={draft}
+          maxLength={7}
+          spellCheck={false}
+          aria-label={t('character.hex')}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            commitDraft(e.target.value.trim())
+          }}
+          onBlur={() => setDraft(value)}
+        />
+      </div>
+    </div>
   )
 }

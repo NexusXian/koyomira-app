@@ -43,7 +43,33 @@ export function buildMenu(): void {
       ]
     },
     { role: 'editMenu' },
-    { role: 'viewMenu' },
+    {
+      // Zoom goes through the renderer so it is saved in settings like the Settings page does.
+      label: translate(lang, 'menu.view'),
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        {
+          label: translate(lang, 'menu.zoomReset'),
+          accelerator: 'CmdOrCtrl+0',
+          click: send('zoomReset')
+        },
+        {
+          label: translate(lang, 'menu.zoomIn'),
+          accelerator: 'CmdOrCtrl+=',
+          click: send('zoomIn')
+        },
+        {
+          label: translate(lang, 'menu.zoomOut'),
+          accelerator: 'CmdOrCtrl+-',
+          click: send('zoomOut')
+        },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }
+      ]
+    },
     { role: 'windowMenu' }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

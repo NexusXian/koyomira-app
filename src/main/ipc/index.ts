@@ -14,7 +14,7 @@ import {
   removeCharacter,
   updateCharacter
 } from '../services/character.service'
-import { listLines, saveLines } from '../services/line.service'
+import { listLines, listProjectLines, saveLines } from '../services/line.service'
 import { getOutline, saveOutline } from '../services/outline.service'
 import {
   createProject,
@@ -30,8 +30,22 @@ import {
 } from '../services/snapshot.service'
 import { exportProjectToFile, importProjectFromFile } from '../projectFile'
 import { getSettings, updateSettings } from '../settings'
-import { KINDS, OUTLINE_MAX_LENGTH, id, parseCharacter, parseDraft } from '../services/parse'
-import { arr, obj, oneOf, optStr, str, title } from '../services/validate'
+import {
+  ENDING_TYPES,
+  KINDS,
+  OUTLINE_MAX_LENGTH,
+  id,
+  parseCharacter,
+  parseDraft,
+  parseVariable
+} from '../services/parse'
+import { arr, obj, oneOf, optNullableStr, optStr, str, title } from '../services/validate'
+import {
+  createVariable,
+  listVariables,
+  removeVariable,
+  updateVariable
+} from '../services/variable.service'
 
 const DIRECTIONS: readonly MoveDirection[] = ['up', 'down']
 
@@ -78,7 +92,13 @@ export function registerIpc(
     const o = obj(patch, 'patch')
     return updateChapter(id(chapterId), {
       title: o.title === undefined ? undefined : title(o.title, 'title'),
-      summary: optStr(o.summary, 'summary', 5000)
+      summary: optStr(o.summary, 'summary', 5000),
+      endingType:
+        o.endingType === undefined || o.endingType === null
+          ? (o.endingType as null | undefined)
+          : oneOf(o.endingType, ENDING_TYPES, 'endingType'),
+      endingName: optNullableStr(o.endingName, 'endingName', 100),
+      routeName: optNullableStr(o.routeName, 'routeName', 100)
     })
   })
   ipcMain.handle(IPC.chapterMove, (_e, chapterId: unknown, direction: unknown) =>
@@ -96,6 +116,16 @@ export function registerIpc(
   ipcMain.handle(IPC.characterRemove, (_e, characterId: unknown) =>
     removeCharacter(id(characterId))
   )
+
+  ipcMain.handle(IPC.variableList, (_e, projectId: unknown) => listVariables(id(projectId)))
+  ipcMain.handle(IPC.variableCreate, (_e, projectId: unknown, input: unknown) =>
+    createVariable(id(projectId, 'projectId'), parseVariable(input))
+  )
+  ipcMain.handle(IPC.variableUpdate, (_e, variableId: unknown, input: unknown) =>
+    updateVariable(id(variableId), parseVariable(input))
+  )
+  ipcMain.handle(IPC.variableRemove, (_e, variableId: unknown) => removeVariable(id(variableId)))
+  ipcMain.handle(IPC.projectLines, (_e, projectId: unknown) => listProjectLines(id(projectId)))
 
   ipcMain.handle(IPC.settingsGet, () => getSettings())
   ipcMain.handle(IPC.settingsUpdate, (_e, patch: unknown) => {

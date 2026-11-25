@@ -1,3 +1,4 @@
+import { Camera, RotateCcw, Trash2 } from 'lucide-react'
 import { useSettings, useT } from '../stores/settings'
 import { useWorkspace } from '../stores/workspace'
 
@@ -17,6 +18,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
       <div className="side-heading">
         <span>{t('snapshot.heading')}</span>
         <button className="icon-btn" onClick={() => void createSnapshot()}>
+          <Camera />
           {t('snapshot.save')}
         </button>
       </div>
@@ -43,6 +45,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
                   }
                 }}
               >
+                <RotateCcw />
                 {t('snapshot.restore')}
               </button>
               <button
@@ -55,7 +58,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
                   }
                 }}
               >
-                ✕
+                <Trash2 />
               </button>
             </span>
           </li>

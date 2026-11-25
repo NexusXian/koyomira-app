@@ -1,3 +1,4 @@
+import { Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useT } from '../stores/settings'
 import {
@@ -136,9 +137,10 @@ export function Board({ value, projectTitle, onChange }: Props): React.JSX.Eleme
             <button
               className="icon-btn danger"
               title={t('common.delete')}
+              aria-label={t('common.delete')}
               onClick={() => remove(column)}
             >
-              ✕
+              <Trash2 />
             </button>
           </header>
           <ol
@@ -182,11 +184,13 @@ export function Board({ value, projectTitle, onChange }: Props): React.JSX.Eleme
               drop.index === column.children.length && <li className="board-drop-line" />}
           </ol>
           <button className="ghost board-add" onClick={() => addCard(column.id)}>
+            <Plus />
             {t('outline.board.addCard')}
           </button>
         </section>
       ))}
       <button className="ghost board-add-column" onClick={addColumn}>
+        <Plus />
         {t('outline.board.addColumn')}
       </button>
     </div>
@@ -312,9 +316,10 @@ function Card(props: CardProps): React.JSX.Element {
               <button
                 className="icon-btn danger board-card-delete"
                 title={t('common.delete')}
+                aria-label={t('common.delete')}
                 onClick={onRemove}
               >
-                ✕
+                <Trash2 />
               </button>
             </div>
             {card.body && <p className="board-card-body">{card.body}</p>}

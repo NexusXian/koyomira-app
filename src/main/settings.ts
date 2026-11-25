@@ -1,10 +1,12 @@
-import { app, nativeTheme } from 'electron'
+import { app, BrowserWindow, nativeTheme } from 'electron'
 import { readFileSync, renameSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import {
   DEFAULT_SETTINGS,
+  EDITOR_FONT_SIZE,
   LANGUAGES,
   THEMES,
+  UI_SCALES,
   type AppSettings,
   type Language,
   type ThemeSetting
@@ -40,6 +42,7 @@ export function updateSettings(patch: unknown): AppSettings {
 // nativeTheme drives both macOS vibrancy and the renderer's prefers-color-scheme.
 function apply(): void {
   nativeTheme.themeSource = current.theme
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.setZoomFactor(current.uiScale)
 }
 
 /** Takes valid fields from `value`; anything missing or invalid keeps its value from `base`. */
@@ -47,6 +50,13 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
   const o = (typeof value === 'object' && value ? value : {}) as Record<string, unknown>
   return {
     theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
-    language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language
+    language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language,
+    uiScale: UI_SCALES.includes(o.uiScale as number) ? (o.uiScale as number) : base.uiScale,
+    editorFontSize:
+      Number.isInteger(o.editorFontSize) &&
+      (o.editorFontSize as number) >= EDITOR_FONT_SIZE.min &&
+      (o.editorFontSize as number) <= EDITOR_FONT_SIZE.max
+        ? (o.editorFontSize as number)
+        : base.editorFontSize
   }
 }
