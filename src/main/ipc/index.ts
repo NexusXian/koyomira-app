@@ -22,24 +22,42 @@ import {
   removeProject,
   updateProject
 } from '../services/project.service'
+import { applyReplace, previewReplace, searchProject } from '../services/search.service'
 import {
   createSnapshot,
   listSnapshots,
   removeSnapshot,
   restoreSnapshot
 } from '../services/snapshot.service'
+import { getStatsOverview, getDailyStats, setGoals } from '../services/stats.service'
+import { createTerm, listTerms, removeTerm, updateTerm } from '../services/term.service'
+import {
+  createThread,
+  linkScene,
+  listThreads,
+  removeThread,
+  unlinkScene,
+  updateThread
+} from '../services/thread.service'
 import { exportProjectToFile, importProjectFromFile } from '../projectFile'
+import { exportScriptToFile } from '../scriptExport'
 import { getSettings, updateSettings } from '../settings'
 import {
-  ENDING_TYPES,
   KINDS,
   OUTLINE_MAX_LENGTH,
   id,
+  parseChapterPatch,
   parseCharacter,
   parseDraft,
+  parseExportOptions,
+  parseGoals,
+  parseReplaceInput,
+  parseSearchInput,
+  parseTerm,
+  parseThread,
   parseVariable
 } from '../services/parse'
-import { arr, obj, oneOf, optNullableStr, optStr, str, title } from '../services/validate'
+import { arr, obj, oneOf, optNatural, optStr, str, title } from '../services/validate'
 import {
   createVariable,
   listVariables,
@@ -88,19 +106,9 @@ export function registerIpc(
       title: title(o.title, 'title')
     })
   })
-  ipcMain.handle(IPC.chapterUpdate, (_e, chapterId: unknown, patch: unknown) => {
-    const o = obj(patch, 'patch')
-    return updateChapter(id(chapterId), {
-      title: o.title === undefined ? undefined : title(o.title, 'title'),
-      summary: optStr(o.summary, 'summary', 5000),
-      endingType:
-        o.endingType === undefined || o.endingType === null
-          ? (o.endingType as null | undefined)
-          : oneOf(o.endingType, ENDING_TYPES, 'endingType'),
-      endingName: optNullableStr(o.endingName, 'endingName', 100),
-      routeName: optNullableStr(o.routeName, 'routeName', 100)
-    })
-  })
+  ipcMain.handle(IPC.chapterUpdate, (_e, chapterId: unknown, patch: unknown) =>
+    updateChapter(id(chapterId), parseChapterPatch(patch))
+  )
   ipcMain.handle(IPC.chapterMove, (_e, chapterId: unknown, direction: unknown) =>
     moveChapter(id(chapterId), oneOf(direction, DIRECTIONS, 'direction'))
   )
@@ -153,4 +161,48 @@ export function registerIpc(
   )
   ipcMain.handle(IPC.snapshotRemove, (_e, snapshotId: unknown) => removeSnapshot(id(snapshotId)))
   ipcMain.handle(IPC.snapshotRestore, (_e, snapshotId: unknown) => restoreSnapshot(id(snapshotId)))
+
+  ipcMain.handle(IPC.searchSearch, (_e, input: unknown) => searchProject(parseSearchInput(input)))
+  ipcMain.handle(IPC.searchPreviewReplace, (_e, input: unknown) =>
+    previewReplace(parseReplaceInput(input))
+  )
+  ipcMain.handle(IPC.searchReplace, (_e, input: unknown) => applyReplace(parseReplaceInput(input)))
+
+  ipcMain.handle(IPC.termList, (_e, projectId: unknown) => listTerms(id(projectId)))
+  ipcMain.handle(IPC.termCreate, (_e, projectId: unknown, input: unknown) =>
+    createTerm(id(projectId, 'projectId'), parseTerm(input))
+  )
+  ipcMain.handle(IPC.termUpdate, (_e, termId: unknown, input: unknown) =>
+    updateTerm(id(termId), parseTerm(input))
+  )
+  ipcMain.handle(IPC.termRemove, (_e, termId: unknown) => removeTerm(id(termId)))
+
+  ipcMain.handle(IPC.threadList, (_e, projectId: unknown) => listThreads(id(projectId)))
+  ipcMain.handle(IPC.threadCreate, (_e, projectId: unknown, input: unknown) =>
+    createThread(id(projectId, 'projectId'), parseThread(input))
+  )
+  ipcMain.handle(IPC.threadUpdate, (_e, threadId: unknown, input: unknown) =>
+    updateThread(id(threadId), parseThread(input))
+  )
+  ipcMain.handle(IPC.threadRemove, (_e, threadId: unknown) => removeThread(id(threadId)))
+  ipcMain.handle(IPC.threadLink, (_e, threadId: unknown, chapterId: unknown) =>
+    linkScene(id(threadId), id(chapterId, 'chapterId'))
+  )
+  ipcMain.handle(IPC.threadUnlink, (_e, linkId: unknown) => unlinkScene(id(linkId)))
+
+  ipcMain.handle(IPC.statsOverview, (_e, projectId: unknown) => getStatsOverview(id(projectId)))
+  ipcMain.handle(IPC.statsDaily, (_e, projectId: unknown, days: unknown) =>
+    getDailyStats(id(projectId), optNatural(days, 'days') ?? 30)
+  )
+  ipcMain.handle(IPC.statsGoals, (_e, projectId: unknown, goals: unknown) =>
+    setGoals(id(projectId), parseGoals(goals))
+  )
+
+  ipcMain.handle(IPC.scriptExport, (e, projectId: unknown, options: unknown) =>
+    exportScriptToFile(
+      BrowserWindow.fromWebContents(e.sender),
+      id(projectId),
+      parseExportOptions(options)
+    )
+  )
 }

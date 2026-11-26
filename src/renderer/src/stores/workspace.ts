@@ -5,14 +5,17 @@ import type {
   ChapterPatch,
   Character,
   CharacterInput,
+  ExportOptions,
   ID,
   MoveDirection,
   Project,
   ScriptLineDraft,
   SnapshotMeta,
   Variable,
-  VariableInput
+  VariableInput,
+  WritingGoals
 } from '../../../shared/types'
+import { useHistory, type LineChange } from './history'
 import { useOutline } from './outline'
 import { askText } from './prompt'
 import { t } from './settings'
@@ -32,6 +35,9 @@ interface WorkspaceState {
   snapshots: SnapshotMeta[]
   saveStatus: SaveStatus
   error: string | null
+  /** Line the editor should scroll to and focus; focusSeq bumps on every request. */
+  focusLine: ID | null
+  focusSeq: number
 
   loadProjects(): Promise<void>
   createProject(title: string): Promise<void>
@@ -40,6 +46,8 @@ interface WorkspaceState {
   openProject(id: ID): Promise<void>
   importProject(): Promise<boolean>
   exportProject(id: ID): Promise<void>
+  exportScript(options: ExportOptions): Promise<boolean>
+  setGoals(goals: WritingGoals): Promise<void>
 
   createChapter(input: Omit<ChapterCreateInput, 'projectId'>): Promise<void>
   renameChapter(id: ID, title: string): Promise<void>
@@ -50,6 +58,13 @@ interface WorkspaceState {
     id: ID,
     patch: Pick<ChapterPatch, 'endingType' | 'endingName' | 'routeName'>
   ): Promise<boolean>
+  updateChapter(id: ID, patch: ChapterPatch): Promise<boolean>
+  /** Moves a node to `toIndex` among its siblings through the existing up/down moves. */
+  reorderChapter(id: ID, toIndex: number): Promise<void>
+  refreshChapters(): Promise<void>
+  /** Replaces the open scene's lines with the saved ones, e.g. after a global replace. */
+  reloadActiveLines(): Promise<void>
+  requestFocusLine(lineId: ID | null): void
 
   createCharacter(input: CharacterInput): Promise<boolean>
   updateCharacter(id: ID, input: CharacterInput): Promise<boolean>
@@ -59,7 +74,7 @@ interface WorkspaceState {
   updateVariable(id: ID, input: VariableInput): Promise<boolean>
   removeVariable(id: ID): Promise<void>
 
-  setLines(lines: ScriptLineDraft[]): void
+  setLines(lines: ScriptLineDraft[], change?: LineChange): void
   flush(): Promise<boolean>
 
   createSnapshot(): Promise<void>
@@ -127,6 +142,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     snapshots: [],
     saveStatus: 'saved',
     error: null,
+    focusLine: null,
+    focusSeq: 0,
 
     loadProjects: () =>
       guarded(async () => set({ projects: await window.api.projects.list() })).then(() => {}),
@@ -159,6 +176,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           })
         }
         useOutline.getState().discard(id)
+        useHistory.getState().clear()
         await window.api.projects.remove(id)
         set((s) => ({ projects: s.projects.filter((p) => p.id !== id) }))
       }).then(() => {}),
@@ -166,6 +184,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     openProject: (id) =>
       guarded(async () => {
         if (!(await get().flush())) return
+        useHistory.getState().clear()
         const [chapters, characters, variables] = await Promise.all([
           window.api.chapters.list(id),
           window.api.characters.list(id),
@@ -201,6 +220,22 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         await window.api.projects.exportToFile(id)
       }).then(() => {}),
 
+    exportScript: async (options) => {
+      const projectId = get().activeProjectId
+      if (!projectId) return false
+      // The file is written from the database.
+      if (!(await get().flush())) return false
+      return (await guarded(() => window.api.exports.script(projectId, options))) ?? false
+    },
+
+    setGoals: (goals) =>
+      guarded(async () => {
+        const projectId = get().activeProjectId
+        if (!projectId) return
+        const project = await window.api.stats.setGoals(projectId, goals)
+        set((s) => ({ projects: s.projects.map((p) => (p.id === project.id ? project : p)) }))
+      }).then(() => {}),
+
     createChapter: (input) =>
       guarded(async () => {
         const projectId = get().activeProjectId
@@ -222,6 +257,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         await refreshChapters()
       }).then(() => {}),
 
+    reorderChapter: (id, toIndex) =>
+      guarded(async () => {
+        const node = get().chapters.find((c) => c.id === id)
+        if (!node) return
+        const siblings = get()
+          .chapters.filter((c) => c.parentId === node.parentId)
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+        const from = siblings.findIndex((c) => c.id === id)
+        const target = Math.max(0, Math.min(siblings.length - 1, toIndex))
+        if (from < 0 || target === from) return
+        const direction = target > from ? 'down' : 'up'
+        for (let i = Math.abs(target - from); i > 0; i--) {
+          await window.api.chapters.move(id, direction)
+        }
+        await refreshChapters()
+      }).then(() => {}),
+
     removeChapter: (id) =>
       guarded(async () => {
         const { chapters, activeChapterId } = get()
@@ -232,6 +284,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           await inFlight
           set({ activeChapterId: null, lines: [], snapshots: [], saveStatus: 'saved' })
         }
+        useHistory.getState().drop(removed)
         await window.api.chapters.remove(id)
         await refreshChapters()
       }).then(() => {}),
@@ -241,11 +294,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (id === get().activeChapterId) return
         if (!(await get().flush())) return
         const lines = id ? await window.api.lines.list(id) : []
-        set({ activeChapterId: id, lines, saveStatus: 'saved' })
+        set({ activeChapterId: id, lines, saveStatus: 'saved', focusLine: null })
+        useHistory.getState().setChapter(id)
         await refreshSnapshots()
       }).then(() => {}),
 
-    updateSceneMarkers: async (id, patch) => {
+    updateSceneMarkers: async (id, patch) => get().updateChapter(id, patch),
+
+    updateChapter: async (id, patch) => {
       const updated = await guarded(async () => {
         const chapter = await window.api.chapters.update(id, patch)
         set((s) => ({ chapters: s.chapters.map((c) => (c.id === id ? chapter : c)) }))
@@ -253,6 +309,18 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       })
       return updated ?? false
     },
+
+    refreshChapters: () => refreshChapters(),
+
+    reloadActiveLines: async () => {
+      const chapterId = get().activeChapterId
+      if (!chapterId) return
+      const lines = await window.api.lines.list(chapterId)
+      if (get().activeChapterId !== chapterId) return
+      set({ lines, saveStatus: 'saved' })
+    },
+
+    requestFocusLine: (lineId) => set((s) => ({ focusLine: lineId, focusSeq: s.focusSeq + 1 })),
 
     createCharacter: async (input) => {
       const projectId = get().activeProjectId
@@ -279,6 +347,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         // Save first so pending edits don't re-insert the deleted speaker.
         if (!(await get().flush())) return
         await window.api.characters.remove(id)
+        dropActiveHistory()
         set((s) => ({
           characters: s.characters.filter((c) => c.id !== id),
           lines: s.lines.map((l) =>
@@ -312,6 +381,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         // Main strips the variable's rules from saved lines, so save first and reload after.
         if (!(await get().flush())) return
         await window.api.variables.remove(id)
+        dropActiveHistory()
         const chapterId = get().activeChapterId
         const lines = chapterId ? await window.api.lines.list(chapterId) : []
         set((s) => ({
@@ -320,7 +390,17 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         }))
       }).then(() => {}),
 
-    setLines: (lines) => {
+    setLines: (lines, change) => {
+      const { activeChapterId } = get()
+      if (activeChapterId && change?.record !== false) {
+        useHistory.getState().record({
+          action: change?.action ?? 'edit',
+          lineId: change?.lineId ?? null,
+          key: change?.key ?? null,
+          before: get().lines,
+          after: lines
+        })
+      }
       editSeq++
       set({ lines, saveStatus: 'pending' })
       if (saveTimer) clearTimeout(saveTimer)
@@ -358,6 +438,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (!(await get().flush())) return
         const { chapter, lines } = await window.api.snapshots.restore(id)
         if (get().activeChapterId !== chapter.id) return
+        const history = useHistory.getState()
+        history.setChapter(chapter.id)
+        history.record({
+          action: 'restore',
+          lineId: null,
+          key: null,
+          before: get().lines,
+          after: lines
+        })
         set((s) => ({
           lines,
           saveStatus: 'saved',
@@ -389,6 +478,11 @@ function collectDescendants(chapters: Chapter[], rootId: ID): Set<ID> {
     }
   }
   return ids
+}
+
+function dropActiveHistory(): void {
+  const { activeChapterId } = useWorkspace.getState()
+  if (activeChapterId) useHistory.getState().drop([activeChapterId])
 }
 
 /** Asks for a name and creates the project; resolves true if one was created. */

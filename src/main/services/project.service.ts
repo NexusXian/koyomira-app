@@ -33,13 +33,15 @@ export function updateProject(id: string, patch: ProjectPatch): Project {
   const current = getProject(id)
   getDb()
     .prepare(
-      `UPDATE projects SET title = ?, subtitle = ?, description = ?,
+      `UPDATE projects SET title = ?, subtitle = ?, description = ?, target_words = ?, daily_goal = ?,
        updated_at = ?, version = version + 1 WHERE id = ?`
     )
     .run(
       patch.title ?? current.title,
       patch.subtitle !== undefined ? patch.subtitle : (current.subtitle ?? null),
       patch.description !== undefined ? patch.description : (current.description ?? null),
+      patch.targetWords !== undefined ? patch.targetWords : current.targetWords,
+      patch.dailyGoal !== undefined ? patch.dailyGoal : current.dailyGoal,
       Date.now(),
       id
     )

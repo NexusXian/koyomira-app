@@ -73,7 +73,7 @@ export function restoreSnapshot(snapshotId: string): RestoreResult {
   return { chapter, lines: listLines(snapshot.chapterId) }
 }
 
-function toDraft(line: ScriptLine): ScriptLineDraft {
+export function toDraft(line: ScriptLine): ScriptLineDraft {
   return {
     id: line.id,
     type: line.type,

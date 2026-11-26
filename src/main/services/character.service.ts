@@ -3,6 +3,7 @@ import { getDb } from '../db/client'
 import type { Character, CharacterInput } from '../../shared/types'
 import { touchProject } from './chapter.service'
 import { toCharacter, type CharacterRow } from './rows'
+import { forgetCharacter } from './thread.service'
 
 export function listCharacters(projectId: string): Character[] {
   const rows = getDb()
@@ -84,6 +85,7 @@ export function removeCharacter(id: string): void {
        WHERE character_id = ?`
     ).run(now, id)
     db.prepare('DELETE FROM characters WHERE id = ?').run(id)
+    forgetCharacter(current.projectId, id, now)
     touchProject(current.projectId, now)
   })()
 }

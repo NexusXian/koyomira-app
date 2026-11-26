@@ -55,3 +55,18 @@ export function optBool(value: unknown, field: string): boolean | undefined {
   if (typeof value !== 'boolean') throw new Error(`Invalid ${field}: expected boolean`)
   return value
 }
+
+export function bool(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') throw new Error(`Invalid ${field}: expected boolean`)
+  return value
+}
+
+/** undefined leaves the field unchanged; null clears it; otherwise a whole number >= 0. */
+export function optNatural(value: unknown, field: string): number | null | undefined {
+  if (value === undefined) return undefined
+  if (value === null) return null
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new Error(`Invalid ${field}: expected a whole number >= 0`)
+  }
+  return value
+}

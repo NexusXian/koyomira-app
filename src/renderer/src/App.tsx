@@ -1,36 +1,67 @@
 import { useEffect, useState } from 'react'
 import {
+  BookMarked,
+  CalendarClock,
+  ChartColumn,
   Download,
+  FileDown,
+  GitBranch,
+  LayoutGrid,
   ListTree,
-  Workflow,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Settings,
-  SunMoon
+  ShieldCheck,
+  SunMoon,
+  Workflow,
+  type LucideIcon
 } from 'lucide-react'
+import type { MessageKey } from '../../shared/messages'
 import { CharacterPanel } from './components/CharacterPanel'
 import { EmptyWorkspace } from './components/EmptyWorkspace'
+import { ExportDialog } from './components/ExportDialog'
+import { MenuButton } from './components/Menu'
 import { ProjectBar } from './components/ProjectBar'
 import { PromptDialog } from './components/PromptDialog'
 import { ResizeHandle } from './components/ResizeHandle'
+import { SceneBoard } from './components/SceneBoard'
 import { ScriptEditor } from './components/ScriptEditor'
 import { SettingsPage } from './components/SettingsPage'
 import { SidebarTree } from './components/SidebarTree'
 import { SnapshotPanel } from './components/SnapshotPanel'
+import { StatsPage } from './components/StatsPage'
+import { TermsPage } from './components/TermsPage'
+import { ThreadsPage } from './components/ThreadsPage'
+import { TimelinePage } from './components/TimelinePage'
+import { LintPage } from './components/LintPage'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
 import { VariablePanel } from './components/VariablePanel'
-import { useOutline } from './stores/outline'
+import { useHistory } from './stores/history'
 import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
-import { stepUiScale } from '../../shared/settings'
+import { useNav, type Page } from './stores/nav'
+import { useOutline } from './stores/outline'
+import { useSearch } from './stores/search'
 import { useSettings, useT } from './stores/settings'
+import { useTerms } from './stores/terms'
+import { useThreads } from './stores/threads'
 import { promptNewProject, useWorkspace } from './stores/workspace'
+import { stepUiScale } from '../../shared/settings'
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
-type Page = 'script' | 'outline' | 'flow' | 'settings'
+const NAV: Array<{ page: Page; key: MessageKey; icon: LucideIcon }> = [
+  { page: 'outline', key: 'outline.open', icon: ListTree },
+  { page: 'flow', key: 'flow.open', icon: Workflow },
+  { page: 'board', key: 'board.open', icon: LayoutGrid },
+  { page: 'lint', key: 'lint.open', icon: ShieldCheck },
+  { page: 'terms', key: 'term.open', icon: BookMarked },
+  { page: 'threads', key: 'thread.open', icon: GitBranch },
+  { page: 'timeline', key: 'timeline.open', icon: CalendarClock },
+  { page: 'stats', key: 'stats.open', icon: ChartColumn }
+]
 
 function App(): React.JSX.Element {
   const t = useT()
@@ -42,7 +73,9 @@ function App(): React.JSX.Element {
   const toggleCollapsed = useLayout((s) => s.toggleCollapsed)
   const viewport = useViewportWidth()
   const updateSettings = useSettings((s) => s.update)
-  const [page, setPage] = useState<Page>('script')
+  const page = useNav((s) => s.page)
+  const setPage = useNav((s) => s.setPage)
+  const [exportOpen, setExportOpen] = useState(false)
   const hasRight = Boolean(activeProjectId) && page === 'script'
   const showLeft = !collapsed.left
   const showRight = hasRight && !collapsed.right
@@ -53,14 +86,29 @@ function App(): React.JSX.Element {
       window.api.app.onMenuCommand((command) => {
         const ws = useWorkspace.getState()
         if (command === 'newProject') {
-          void promptNewProject().then((ok) => ok && setPage('script'))
+          void promptNewProject().then((ok) => ok && useNav.getState().setPage('script'))
         } else if (command === 'importProject') {
-          void ws.importProject().then((ok) => ok && setPage('script'))
+          void ws.importProject().then((ok) => ok && useNav.getState().setPage('script'))
         } else if (command === 'save') {
           void ws.flush()
           void useOutline.getState().flush()
         } else if (command === 'exportProject' && ws.activeProjectId) {
           void ws.exportProject(ws.activeProjectId)
+        } else if (command === 'undo' || command === 'redo') {
+          // Reached when the focused element is not a script line; inputs keep their own undo.
+          const target = document.activeElement as HTMLElement | null
+          const isText =
+            target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement ||
+            Boolean(target?.isContentEditable)
+          if (useNav.getState().page === 'script' && (!isText || target?.closest('li.line'))) {
+            useHistory.getState()[command]()
+          } else {
+            document.execCommand(command)
+          }
+        } else if (command === 'find') {
+          useNav.getState().setPage('script')
+          useSearch.getState().show(true)
         } else if (command === 'zoomIn' || command === 'zoomOut' || command === 'zoomReset') {
           const { settings, update } = useSettings.getState()
           const uiScale =
@@ -85,9 +133,18 @@ function App(): React.JSX.Element {
     })
   }, [])
 
+  // The glossary and the threads are read by the scene editor as well as their own pages.
+  useEffect(() => {
+    if (!activeProjectId) return
+    void useTerms.getState().load(activeProjectId)
+    void useThreads.getState().load(activeProjectId)
+  }, [activeProjectId])
+
   const toggleTheme = (): void => {
     void updateSettings({ theme: darkQuery.matches ? 'light' : 'dark' })
   }
+
+  const toScript = (): void => setPage('script')
 
   return (
     <div className={`app platform-${window.api.platform} ${showLeft ? '' : 'left-collapsed'}`}>
@@ -95,7 +152,7 @@ function App(): React.JSX.Element {
         <>
           <aside className="sidebar glass" style={{ width: widths.left }}>
             <div className="drag-region" />
-            <SidebarContent page={page} setPage={setPage} onToggleTheme={toggleTheme} />
+            <SidebarContent onToggleTheme={toggleTheme} />
           </aside>
           <ResizeHandle side="left" />
         </>
@@ -113,14 +170,28 @@ function App(): React.JSX.Element {
           </button>
           <span className="toolbar-spacer" />
           {activeProjectId && (
-            <button
+            <MenuButton
               className="toolbar-btn"
-              onClick={() => void useWorkspace.getState().exportProject(activeProjectId)}
-              title={t('project.export')}
+              title={t('export.menu')}
+              align="end"
+              items={[
+                {
+                  key: 'project',
+                  label: t('project.export'),
+                  icon: <Download />,
+                  onSelect: () => useWorkspace.getState().exportProject(activeProjectId)
+                },
+                {
+                  key: 'script',
+                  label: t('export.script'),
+                  icon: <FileDown />,
+                  onSelect: () => setExportOpen(true)
+                }
+              ]}
             >
               <Download />
               {t('project.exportShort')}
-            </button>
+            </MenuButton>
           )}
           {hasRight && (
             <button
@@ -142,15 +213,27 @@ function App(): React.JSX.Element {
         )}
         <div className="workspace">
           {page === 'settings' ? (
-            <SettingsPage onClose={() => setPage('script')} />
-          ) : activeProjectId && page === 'outline' ? (
-            <OutlinePage onClose={() => setPage('script')} />
-          ) : activeProjectId && page === 'flow' ? (
-            <FlowPage onClose={() => setPage('script')} onOpenScene={() => setPage('script')} />
-          ) : activeProjectId ? (
-            <ScriptEditor />
+            <SettingsPage onClose={toScript} />
+          ) : !activeProjectId ? (
+            <EmptyWorkspace onOpen={toScript} />
+          ) : page === 'outline' ? (
+            <OutlinePage onClose={toScript} />
+          ) : page === 'flow' ? (
+            <FlowPage onClose={toScript} onOpenScene={toScript} />
+          ) : page === 'board' ? (
+            <SceneBoard onClose={toScript} />
+          ) : page === 'lint' ? (
+            <LintPage onClose={toScript} onOpenScene={toScript} />
+          ) : page === 'terms' ? (
+            <TermsPage onClose={toScript} onOpenScene={toScript} />
+          ) : page === 'threads' ? (
+            <ThreadsPage onClose={toScript} onOpenScene={toScript} />
+          ) : page === 'timeline' ? (
+            <TimelinePage onClose={toScript} onOpenScene={toScript} />
+          ) : page === 'stats' ? (
+            <StatsPage onClose={toScript} />
           ) : (
-            <EmptyWorkspace onOpen={() => setPage('script')} />
+            <ScriptEditor />
           )}
         </div>
       </div>
@@ -165,42 +248,35 @@ function App(): React.JSX.Element {
           </aside>
         </>
       )}
+      {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
       <PromptDialog />
     </div>
   )
 }
 
-interface SidebarProps {
-  page: Page
-  setPage: React.Dispatch<React.SetStateAction<Page>>
-  onToggleTheme(): void
-}
-
-function SidebarContent({ page, setPage, onToggleTheme }: SidebarProps): React.JSX.Element {
+function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX.Element {
   const t = useT()
   const activeProjectId = useWorkspace((s) => s.activeProjectId)
+  const page = useNav((s) => s.page)
+  const setPage = useNav((s) => s.setPage)
   return (
     <>
       <ProjectBar onOpen={() => setPage('script')} />
       {activeProjectId && (
-        <button
-          className={`outline-btn ${page === 'outline' ? 'active' : ''}`}
-          onClick={() => setPage((p) => (p === 'outline' ? 'script' : 'outline'))}
-          title={t('outline.open')}
-        >
-          <ListTree />
-          {t('outline.open')}
-        </button>
-      )}
-      {activeProjectId && (
-        <button
-          className={`outline-btn ${page === 'flow' ? 'active' : ''}`}
-          onClick={() => setPage((p) => (p === 'flow' ? 'script' : 'flow'))}
-          title={t('flow.open')}
-        >
-          <Workflow />
-          {t('flow.open')}
-        </button>
+        <nav className="nav-grid" aria-label={t('nav.label')}>
+          {NAV.map(({ page: target, key, icon: Icon }) => (
+            <button
+              key={target}
+              className={`nav-btn ${page === target ? 'active' : ''}`}
+              aria-current={page === target ? 'page' : undefined}
+              onClick={() => setPage((p) => (p === target ? 'script' : target))}
+              title={t(key)}
+            >
+              <Icon />
+              <span>{t(key)}</span>
+            </button>
+          ))}
+        </nav>
       )}
       {activeProjectId && <SidebarTree onOpen={() => setPage('script')} />}
       <div className="sidebar-footer">

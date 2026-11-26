@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   Clapperboard,
@@ -7,22 +7,31 @@ import {
   Flag,
   GripVertical,
   MessageSquarePlus,
+  Redo2,
   Save,
+  Search,
   Split,
   Trash2,
   TriangleAlert,
+  Undo2,
   Variable,
   type LucideIcon
 } from 'lucide-react'
 import type { ID, ScriptLineDraft, ScriptLineType } from '../../../shared/types'
 import { countWords } from '../../../shared/wordCount'
 import type { MessageKey } from '../../../shared/messages'
-import { useT } from '../stores/settings'
+import { useHistory } from '../stores/history'
+import { askText } from '../stores/prompt'
+import { useSettings, useT } from '../stores/settings'
+import { useSearch } from '../stores/search'
 import { useWorkspace, type SaveStatus } from '../stores/workspace'
 import { analyzeFlow, ENDING_COLORS, newOption, type IssueKind } from '../utils/branching'
+import { shortcutForEvent } from '../utils/shortcuts'
 import { ChoiceLine, JumpLine, SetLine } from './BranchLines'
 import { MenuButton } from './Menu'
 import { SceneMarkers } from './SceneMarkers'
+import { SceneNotes } from './SceneNotes'
+import { SearchPanel } from './SearchPanel'
 import { SpeakerPicker } from './SpeakerPicker'
 
 const STATUS_KEY: Record<SaveStatus, MessageKey> = {
@@ -62,6 +71,54 @@ function createLine(type: ScriptLineType): ScriptLineDraft {
   return line
 }
 
+function withInserted(
+  lines: ScriptLineDraft[],
+  index: number,
+  type: ScriptLineType
+): { lines: ScriptLineDraft[]; line: ScriptLineDraft } {
+  const line = createLine(type)
+  const next = [...lines]
+  next.splice(index + 1, 0, line)
+  return { lines: next, line }
+}
+
+function withRemoved(
+  lines: ScriptLineDraft[],
+  index: number
+): { lines: ScriptLineDraft[]; focus: ID | null } {
+  return {
+    lines: lines.filter((_, i) => i !== index),
+    focus: lines[index - 1]?.id ?? lines[index + 1]?.id ?? null
+  }
+}
+
+/** `to` is the index the line ends up at; null when nothing moves. */
+function withMoved(lines: ScriptLineDraft[], from: number, to: number): ScriptLineDraft[] | null {
+  if (to === from || to === from + 1 || from < 0 || from >= lines.length) return null
+  const next = [...lines]
+  const [line] = next.splice(from, 1)
+  next.splice(from < to ? to - 1 : to, 0, line)
+  return next
+}
+
+/** Line edits applied to the store, shared by the buttons and the shortcuts. */
+function insertLine(index: number, type: ScriptLineType): void {
+  const { lines, line } = withInserted(useWorkspace.getState().lines, index, type)
+  useWorkspace.getState().setLines(lines, { action: 'insert', lineId: line.id })
+  useWorkspace.getState().requestFocusLine(line.id)
+}
+
+function removeLine(index: number): void {
+  const { lines, focus } = withRemoved(useWorkspace.getState().lines, index)
+  useWorkspace.getState().setLines(lines, { action: 'delete' })
+  useWorkspace.getState().requestFocusLine(focus)
+}
+
+function moveLine(from: number, to: number): void {
+  const next = withMoved(useWorkspace.getState().lines, from, to)
+  if (next) useWorkspace.getState().setLines(next, { action: 'move', lineId: next[to]?.id })
+}
+
 const DRAG_TYPE = 'application/x-koyomira-line'
 
 export function ScriptEditor(): React.JSX.Element {
@@ -75,9 +132,18 @@ export function ScriptEditor(): React.JSX.Element {
   const setLines = useWorkspace((s) => s.setLines)
   const saveStatus = useWorkspace((s) => s.saveStatus)
   const flush = useWorkspace((s) => s.flush)
+  const createChapter = useWorkspace((s) => s.createChapter)
+  const focusLine = useWorkspace((s) => s.focusLine)
+  const focusSeq = useWorkspace((s) => s.focusSeq)
+  const canUndo = useHistory((s) => s.undoCount > 0)
+  const canRedo = useHistory((s) => s.redoCount > 0)
+  const searchOpen = useSearch((s) => s.open)
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   // Insertion point while dragging: the dragged line goes before lines[dropIndex].
   const [dropIndex, setDropIndex] = useState<number | null>(null)
+
+  useLineShortcuts()
+  useLineFocus(focusLine, focusSeq)
 
   // Only this scene's lines are loaded, so scene reachability is left to the flow chart.
   const flow = useMemo(
@@ -95,20 +161,17 @@ export function ScriptEditor(): React.JSX.Element {
   if (!chapter) return <main className="editor empty">{t('editor.empty')}</main>
 
   const update = (index: number, patch: Partial<ScriptLineDraft>): void => {
-    setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)))
+    // Typing in one field of one line merges into a single history entry.
+    const key = `${lines[index].id}:${Object.keys(patch).sort().join(',')}`
+    setLines(
+      lines.map((l, i) => (i === index ? { ...l, ...patch } : l)),
+      { lineId: lines[index].id, key }
+    )
   }
-  const insertAfter = (index: number, type: ScriptLineType): void => {
-    const next = [...lines]
-    next.splice(index + 1, 0, createLine(type))
-    setLines(next)
-  }
-  const remove = (index: number): void => setLines(lines.filter((_, i) => i !== index))
-  const move = (from: number, to: number): void => {
-    if (to === from || to === from + 1) return
-    const next = [...lines]
-    const [line] = next.splice(from, 1)
-    next.splice(from < to ? to - 1 : to, 0, line)
-    setLines(next)
+  const insertAfter = (index: number, type: ScriptLineType): void => insertLine(index, type)
+  const addNextScene = async (): Promise<void> => {
+    const title = await askText(t('tree.newPrompt', { kind: t('kind.scene') }))
+    if (title) await createChapter({ kind: 'scene', parentId: chapter.parentId, title })
   }
   const endDrag = (): void => {
     setDragIndex(null)
@@ -123,16 +186,46 @@ export function ScriptEditor(): React.JSX.Element {
 
   return (
     <main className="editor">
+      {searchOpen && <SearchPanel />}
       <div className="editor-head">
         <h2>{chapter.title}</h2>
         <SceneMarkers key={chapter.id} chapter={chapter} />
         <span className={`save-status ${saveStatus}`}>{t(STATUS_KEY[saveStatus])}</span>
         <span>{t('common.words', { n: countWords(lines) })}</span>
+        <span className="row-actions always">
+          <button
+            className="icon-btn"
+            onClick={() => useHistory.getState().undo()}
+            disabled={!canUndo}
+            title={t('history.undo')}
+            aria-label={t('history.undo')}
+          >
+            <Undo2 />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => useHistory.getState().redo()}
+            disabled={!canRedo}
+            title={t('history.redo')}
+            aria-label={t('history.redo')}
+          >
+            <Redo2 />
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => useSearch.getState().show(true)}
+            title={t('search.open')}
+            aria-label={t('search.open')}
+          >
+            <Search />
+          </button>
+        </span>
         <button className="ghost" onClick={() => void flush()} disabled={saveStatus === 'saved'}>
           <Save />
           {t('editor.saveNow')}
         </button>
       </div>
+      <SceneNotes key={chapter.id} chapter={chapter} words={countWords(lines)} />
 
       <ol className="lines">
         {lines.map((line, i) => {
@@ -151,6 +244,8 @@ export function ScriptEditor(): React.JSX.Element {
           return (
             <li
               key={line.id}
+              data-line-id={line.id}
+              tabIndex={-1}
               className={`line ${line.type} ${monologue ? 'monologue' : ''} ${
                 issues ? 'has-issue' : ''
               } ${dragIndex === i ? 'dragging' : ''} ${dropClass}`}
@@ -167,7 +262,7 @@ export function ScriptEditor(): React.JSX.Element {
               onDrop={(e) => {
                 if (dragIndex === null || dropIndex === null) return
                 e.preventDefault()
-                move(dragIndex, dropIndex)
+                moveLine(dragIndex, dropIndex)
                 endDrag()
               }}
             >
@@ -191,7 +286,7 @@ export function ScriptEditor(): React.JSX.Element {
                   e.preventDefault()
                   const to = e.key === 'ArrowUp' ? i - 1 : i + 2
                   if (to < 0 || to > lines.length) return
-                  move(i, to)
+                  moveLine(i, to)
                   requestAnimationFrame(() =>
                     document.querySelector<HTMLElement>(`[data-grip="${line.id}"]`)?.focus()
                   )
@@ -279,7 +374,7 @@ export function ScriptEditor(): React.JSX.Element {
                 </MenuButton>
                 <button
                   className="icon-btn danger"
-                  onClick={() => remove(i)}
+                  onClick={() => removeLine(i)}
                   title={t('line.delete')}
                   aria-label={t('line.delete')}
                 >
@@ -325,10 +420,62 @@ export function ScriptEditor(): React.JSX.Element {
             chapter.endingType ? chapter.endingName || t(`ending.${chapter.endingType}`) : undefined
           }
           onOpen={(id) => void openChapter(id)}
+          onAddNext={() => void addNextScene()}
         />
       )}
     </main>
   )
+}
+
+/**
+ * Shortcuts for the focused line, plus undo and redo for the script. Keys are handled before the
+ * page so the menu accelerators do not fire as well; inputs outside the lines keep their own undo.
+ */
+function useLineShortcuts(): void {
+  useEffect(() => {
+    const isMac = window.api.platform === 'darwin'
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.isComposing) return
+      const command = shortcutForEvent(e, useSettings.getState().settings.shortcuts, isMac)
+      if (!command) return
+      const target = e.target as HTMLElement | null
+      const row = target ? target.closest<HTMLElement>('li.line') : null
+      const isText =
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLInputElement ||
+        Boolean(target?.isContentEditable)
+      if (command === 'undo' || command === 'redo') {
+        if (isText && !row) return
+        e.preventDefault()
+        e.stopPropagation()
+        useHistory.getState()[command]()
+        return
+      }
+      const index = useWorkspace.getState().lines.findIndex((l) => l.id === row?.dataset.lineId)
+      if (index < 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (command === 'insertDialogue' || command === 'insertStage') {
+        insertLine(index, command === 'insertDialogue' ? 'dialogue' : 'stage')
+      } else {
+        moveLine(index, command === 'moveLineUp' ? index - 1 : index + 2)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+}
+
+/** Scrolls to and focuses the line asked for by search, checks, undo or redo. */
+function useLineFocus(lineId: ID | null, seq: number): void {
+  useEffect(() => {
+    if (!lineId) return
+    const row = document.querySelector<HTMLElement>(`[data-line-id="${lineId}"]`)
+    if (!row) return
+    row.scrollIntoView({ block: 'center' })
+    const field = row.querySelector<HTMLElement>('textarea, input')
+    ;(field ?? row).focus({ preventScroll: true })
+  }, [lineId, seq])
 }
 
 interface SceneEndProps {
@@ -337,6 +484,7 @@ interface SceneEndProps {
   endingColor?: string
   endingLabel?: string
   onOpen(id: ID): void
+  onAddNext(): void
 }
 
 /** Tells the writer where the story goes after the last line of this scene. */
@@ -345,12 +493,12 @@ function SceneEnd({
   flow,
   endingColor,
   endingLabel,
-  onOpen
+  onOpen,
+  onAddNext
 }: SceneEndProps): React.JSX.Element {
   const t = useT()
   const next = flow.edges.find((e) => e.kind === 'next' && e.source === chapterId)
   const nextScene = next && flow.scenes.find((s) => s.id === next.target)
-  const deadEnd = flow.issues.some((i) => i.kind === 'deadEnd' && i.chapterId === chapterId)
 
   if (endingLabel) {
     return (
@@ -371,11 +519,14 @@ function SceneEnd({
       </div>
     )
   }
-  if (deadEnd) {
+  if (flow.unfinished.has(chapterId)) {
     return (
-      <div className="scene-end dead">
-        <TriangleAlert />
-        {t('sceneEnd.deadEnd')}
+      <div className="scene-end unfinished">
+        <Ellipsis />
+        {t('sceneEnd.unfinished')}
+        <button className="scene-end-link" onClick={onAddNext}>
+          {t('sceneEnd.addNext')}
+        </button>
       </div>
     )
   }

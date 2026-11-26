@@ -3,16 +3,22 @@ import type {
   Character,
   ChapterKind,
   ChapterSnapshot,
+  ChapterStatus,
   ChoiceOption,
   Condition,
   Effect,
   EndingType,
   Outline,
+  PlotThread,
+  PlotThreadChapter,
+  PlotThreadRelation,
+  PlotThreadStatus,
   Project,
   ScriptLine,
   ScriptLineType,
   SnapshotMeta,
   SnapshotReason,
+  Term,
   Variable,
   VariableType
 } from '../../shared/types'
@@ -23,6 +29,8 @@ export interface ProjectRow {
   subtitle: string | null
   description: string | null
   active_character_ids: string
+  target_words: number | null
+  daily_goal: number | null
   created_at: number
   updated_at: number
   version: number
@@ -35,6 +43,11 @@ export interface ChapterRow {
   kind: ChapterKind
   title: string
   summary: string | null
+  notes: string
+  purpose: string
+  status: ChapterStatus
+  target_words: number | null
+  story_time: string
   order_index: number
   word_count: number
   ending_type: EndingType | null
@@ -98,6 +111,8 @@ export function toProject(r: ProjectRow): Project {
     subtitle: r.subtitle ?? undefined,
     description: r.description ?? undefined,
     activeCharacterIds: JSON.parse(r.active_character_ids) as string[],
+    targetWords: r.target_words,
+    dailyGoal: r.daily_goal,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version
@@ -112,6 +127,11 @@ export function toChapter(r: ChapterRow): Chapter {
     kind: r.kind,
     title: r.title,
     summary: r.summary ?? undefined,
+    notes: r.notes,
+    purpose: r.purpose,
+    status: r.status,
+    targetWords: r.target_words,
+    storyTime: r.story_time,
     orderIndex: r.order_index,
     wordCount: r.word_count,
     endingType: r.ending_type,
@@ -220,6 +240,87 @@ export function toVariable(r: VariableRow): Variable {
     defaultValue: r.type === 'bool' ? r.default_value !== 0 : r.default_value,
     description: r.description ?? undefined,
     orderIndex: r.order_index,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface TermRow {
+  id: string
+  project_id: string
+  name: string
+  category: string
+  description: string
+  aliases: string
+  preferred_form: string
+  created_at: number
+  updated_at: number
+  version: number
+}
+
+export function toTerm(r: TermRow): Term {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    name: r.name,
+    category: r.category,
+    description: r.description,
+    aliases: JSON.parse(r.aliases) as string[],
+    preferredForm: r.preferred_form,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface PlotThreadRow {
+  id: string
+  project_id: string
+  title: string
+  description: string
+  status: PlotThreadStatus
+  first_chapter_id: string | null
+  planned_chapter_id: string | null
+  resolved_chapter_id: string | null
+  notes: string
+  character_ids: string
+  created_at: number
+  updated_at: number
+  version: number
+}
+
+export interface PlotThreadLinkRow {
+  id: string
+  plot_thread_id: string
+  chapter_id: string
+  relation: PlotThreadRelation
+  created_at: number
+}
+
+export function toThreadLink(r: PlotThreadLinkRow): PlotThreadChapter {
+  return {
+    id: r.id,
+    plotThreadId: r.plot_thread_id,
+    chapterId: r.chapter_id,
+    relation: r.relation,
+    createdAt: r.created_at
+  }
+}
+
+export function toThread(r: PlotThreadRow, links: PlotThreadLinkRow[]): PlotThread {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    title: r.title,
+    description: r.description,
+    status: r.status,
+    firstChapterId: r.first_chapter_id,
+    plannedChapterId: r.planned_chapter_id,
+    resolvedChapterId: r.resolved_chapter_id,
+    notes: r.notes,
+    characterIds: JSON.parse(r.character_ids) as string[],
+    links: links.map(toThreadLink),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version

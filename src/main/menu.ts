@@ -8,9 +8,10 @@ const send = (command: MenuCommand) => (): void => {
   win?.webContents.send(IPC.menuCommand, command)
 }
 
-/** Rebuilt whenever the interface language changes. */
+/** Rebuilt whenever the interface language or a shortcut changes. */
 export function buildMenu(): void {
   const lang = getSettings().language
+  const { shortcuts } = getSettings()
   const isMac = process.platform === 'darwin'
   const template: MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'appMenu' as const }] : []),
@@ -30,7 +31,7 @@ export function buildMenu(): void {
         { type: 'separator' },
         {
           label: translate(lang, 'menu.save'),
-          accelerator: 'CmdOrCtrl+S',
+          accelerator: shortcuts.save,
           click: send('save')
         },
         {
@@ -42,7 +43,33 @@ export function buildMenu(): void {
         isMac ? { role: 'close' } : { role: 'quit' }
       ]
     },
-    { role: 'editMenu' },
+    {
+      // Undo and redo go to the renderer, which routes them to the script's own history.
+      label: translate(lang, 'menu.edit'),
+      submenu: [
+        {
+          label: translate(lang, 'menu.undo'),
+          accelerator: shortcuts.undo,
+          click: send('undo')
+        },
+        {
+          label: translate(lang, 'menu.redo'),
+          accelerator: shortcuts.redo,
+          click: send('redo')
+        },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        {
+          label: translate(lang, 'menu.find'),
+          accelerator: shortcuts.find,
+          click: send('find')
+        }
+      ]
+    },
     {
       // Zoom goes through the renderer so it is saved in settings like the Settings page does.
       label: translate(lang, 'menu.view'),

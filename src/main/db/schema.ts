@@ -168,5 +168,74 @@ export const migrations: string[] = [
     FROM chapters
   ) AS r
   WHERE chapters.id = r.id;
+  `,
+  `
+  ALTER TABLE chapters ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE chapters ADD COLUMN purpose TEXT NOT NULL DEFAULT '';
+  ALTER TABLE chapters ADD COLUMN status TEXT NOT NULL DEFAULT 'planned'
+    CHECK (status IN ('planned', 'drafting', 'revision', 'completed', 'archived'));
+  ALTER TABLE chapters ADD COLUMN target_words INTEGER;
+  ALTER TABLE chapters ADD COLUMN story_time TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE projects ADD COLUMN target_words INTEGER;
+  ALTER TABLE projects ADD COLUMN daily_goal INTEGER;
+
+  CREATE TABLE terms (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    aliases TEXT NOT NULL DEFAULT '[]',
+    preferred_form TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE (project_id, name)
+  );
+  CREATE INDEX idx_terms_project ON terms(project_id, category, name);
+
+  CREATE TABLE plot_threads (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open'
+      CHECK (status IN ('open', 'planned', 'resolved', 'abandoned')),
+    first_chapter_id TEXT,
+    planned_chapter_id TEXT,
+    resolved_chapter_id TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    character_ids TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_plot_threads_project ON plot_threads(project_id, status);
+
+  -- The three singular chapter references above are mirrored here, so one query lists
+  -- every thread touching a scene; deleting a scene drops its rows.
+  CREATE TABLE plot_thread_chapters (
+    id TEXT PRIMARY KEY,
+    plot_thread_id TEXT NOT NULL REFERENCES plot_threads(id) ON DELETE CASCADE,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    relation TEXT NOT NULL CHECK (relation IN
+      ('first_appearance', 'planned_resolution', 'actual_resolution', 'related')),
+    created_at INTEGER NOT NULL,
+    UNIQUE(plot_thread_id, chapter_id, relation)
+  );
+  CREATE INDEX idx_plot_thread_chapters_chapter ON plot_thread_chapters(chapter_id);
+
+  CREATE TABLE writing_daily_stats (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    words INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(project_id, date)
+  );
+  CREATE INDEX idx_writing_daily_stats_project ON writing_daily_stats(project_id, date);
   `
 ]

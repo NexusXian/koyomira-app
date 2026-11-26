@@ -3,6 +3,7 @@ import type { Chapter, ScriptLine, ScriptLineDraft } from '../../shared/types'
 import { countWords } from '../../shared/wordCount'
 import { getChapter, touchProject } from './chapter.service'
 import { toLine, type LineRow } from './rows'
+import { recordDailyWords } from './stats.service'
 
 /** Every line of the project, ordered by scene then position; used by the flow chart. */
 export function listProjectLines(projectId: string): ScriptLine[] {
@@ -127,9 +128,12 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
     })
     for (const id of existing.keys()) if (!kept.has(id)) remove.run(id)
 
+    const words = countWords(drafts)
     db.prepare(
       `UPDATE chapters SET word_count = ?, updated_at = ?, version = version + 1 WHERE id = ?`
-    ).run(countWords(drafts), now, chapterId)
+    ).run(words, now, chapterId)
+    // The day's tally follows what a save adds or removes, not the scene's current size.
+    recordDailyWords(chapter.projectId, words - chapter.wordCount)
     touchProject(chapter.projectId, now)
   })()
 

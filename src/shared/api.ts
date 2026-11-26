@@ -4,17 +4,31 @@ import type {
   Character,
   CharacterInput,
   ChapterPatch,
+  DailyStat,
+  ExportOptions,
   ID,
   MoveDirection,
   Outline,
+  PlotThread,
+  PlotThreadChapter,
+  PlotThreadInput,
   Project,
   ProjectCreateInput,
   ProjectPatch,
+  ReplaceInput,
+  ReplacePreview,
+  ReplaceResult,
   ScriptLine,
   ScriptLineDraft,
+  SearchResult,
+  SearchInput,
   SnapshotMeta,
+  StatsOverview,
+  Term,
+  TermInput,
   Variable,
-  VariableInput
+  VariableInput,
+  WritingGoals
 } from './types'
 import type { AppSettings } from './settings'
 
@@ -47,6 +61,23 @@ export const IPC = {
   snapshotCreate: 'snapshot:create',
   snapshotRestore: 'snapshot:restore',
   snapshotRemove: 'snapshot:remove',
+  searchSearch: 'search:search',
+  searchPreviewReplace: 'search:preview-replace',
+  searchReplace: 'search:replace',
+  termList: 'term:list',
+  termCreate: 'term:create',
+  termUpdate: 'term:update',
+  termRemove: 'term:remove',
+  threadList: 'thread:list',
+  threadCreate: 'thread:create',
+  threadUpdate: 'thread:update',
+  threadRemove: 'thread:remove',
+  threadLink: 'thread:link-scene',
+  threadUnlink: 'thread:unlink-scene',
+  statsOverview: 'stats:overview',
+  statsDaily: 'stats:daily',
+  statsGoals: 'stats:set-goals',
+  scriptExport: 'export:script',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   flushRequest: 'app:flush-request',
@@ -55,7 +86,16 @@ export const IPC = {
 } as const
 
 export type MenuCommand =
-  'newProject' | 'importProject' | 'save' | 'exportProject' | 'zoomIn' | 'zoomOut' | 'zoomReset'
+  | 'newProject'
+  | 'importProject'
+  | 'save'
+  | 'exportProject'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset'
+  | 'undo'
+  | 'redo'
+  | 'find'
 
 export interface RestoreResult {
   chapter: Chapter
@@ -108,6 +148,38 @@ export interface KoyomiraApi {
     create(chapterId: ID): Promise<SnapshotMeta>
     restore(snapshotId: ID): Promise<RestoreResult>
     remove(snapshotId: ID): Promise<void>
+  }
+  search: {
+    search(input: SearchInput): Promise<SearchResult[]>
+    /** What `replace` would change, computed from the saved script. */
+    previewReplace(input: ReplaceInput): Promise<ReplacePreview>
+    /** Saves a snapshot of every affected scene, then replaces in one transaction. */
+    replace(input: ReplaceInput): Promise<ReplaceResult>
+  }
+  terms: {
+    list(projectId: ID): Promise<Term[]>
+    create(projectId: ID, input: TermInput): Promise<Term>
+    update(id: ID, input: TermInput): Promise<Term>
+    remove(id: ID): Promise<void>
+  }
+  threads: {
+    list(projectId: ID): Promise<PlotThread[]>
+    create(projectId: ID, input: PlotThreadInput): Promise<PlotThread>
+    update(id: ID, input: PlotThreadInput): Promise<PlotThread>
+    remove(id: ID): Promise<void>
+    /** Marks a scene as related to the thread. */
+    linkScene(threadId: ID, chapterId: ID): Promise<PlotThreadChapter>
+    unlinkScene(linkId: ID): Promise<void>
+  }
+  stats: {
+    overview(projectId: ID): Promise<StatsOverview>
+    /** The last `days` days, oldest first, including days without writing. */
+    daily(projectId: ID, days: number): Promise<DailyStat[]>
+    setGoals(projectId: ID, goals: WritingGoals): Promise<Project>
+  }
+  exports: {
+    /** Opens a save dialog; resolves false if the user cancels. */
+    script(projectId: ID, options: ExportOptions): Promise<boolean>
   }
   settings: {
     get(): Promise<AppSettings>

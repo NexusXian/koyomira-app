@@ -73,6 +73,7 @@ export function updateChapter(id: string, patch: ChapterPatch): Chapter {
   getDb()
     .prepare(
       `UPDATE chapters SET title = ?, summary = ?, ending_type = ?, ending_name = ?, route_name = ?,
+         notes = ?, purpose = ?, story_time = ?, status = ?, target_words = ?,
          updated_at = ?, version = version + 1
        WHERE id = ?`
     )
@@ -82,6 +83,11 @@ export function updateChapter(id: string, patch: ChapterPatch): Chapter {
       pick(patch.endingType, current.endingType ?? null),
       pick(patch.endingName, current.endingName ?? null),
       pick(patch.routeName, current.routeName ?? null),
+      pick(patch.notes, current.notes),
+      pick(patch.purpose, current.purpose),
+      pick(patch.storyTime, current.storyTime),
+      pick(patch.status, current.status),
+      pick(patch.targetWords, current.targetWords),
       now,
       id
     )
@@ -117,9 +123,26 @@ export function moveChapter(id: string, direction: MoveDirection): void {
 export function removeChapter(id: string): void {
   const current = getChapter(id)
   const db = getDb()
+  const now = Date.now()
+  // Scenes under the node go with it; their thread references must go too.
+  const subtree = [id]
+  const childrenOf = db.prepare('SELECT id FROM chapters WHERE parent_id = ?')
+  for (let i = 0; i < subtree.length; i++) {
+    for (const row of childrenOf.all(subtree[i]) as Array<{ id: string }>) subtree.push(row.id)
+  }
   db.transaction(() => {
     db.prepare('DELETE FROM chapters WHERE id = ?').run(id)
-    touchProject(current.projectId, Date.now())
+    // Link rows cascade with the chapters; the threads' own references are cleared here.
+    const clear = db.prepare(
+      `UPDATE plot_threads SET
+          first_chapter_id = CASE WHEN first_chapter_id = ? THEN NULL ELSE first_chapter_id END,
+          planned_chapter_id = CASE WHEN planned_chapter_id = ? THEN NULL ELSE planned_chapter_id END,
+          resolved_chapter_id = CASE WHEN resolved_chapter_id = ? THEN NULL ELSE resolved_chapter_id END,
+          updated_at = ?, version = version + 1
+        WHERE first_chapter_id = ? OR planned_chapter_id = ? OR resolved_chapter_id = ?`
+    )
+    for (const gone of subtree) clear.run(gone, gone, gone, now, gone, gone, gone)
+    touchProject(current.projectId, now)
   })()
 }
 

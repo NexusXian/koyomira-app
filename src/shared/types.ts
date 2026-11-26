@@ -12,11 +12,25 @@ export interface Project extends BaseEntity {
   subtitle?: string
   description?: string
   activeCharacterIds: ID[]
+  /** Project-wide word goal; null when unset. */
+  targetWords: number | null
+  /** Words to write per day; null when unset. */
+  dailyGoal: number | null
 }
 
 export type ChapterKind = 'chapter' | 'scene'
 
 export type EndingType = 'good' | 'normal' | 'bad' | 'true'
+
+export type ChapterStatus = 'planned' | 'drafting' | 'revision' | 'completed' | 'archived'
+
+export const CHAPTER_STATUSES: readonly ChapterStatus[] = [
+  'planned',
+  'drafting',
+  'revision',
+  'completed',
+  'archived'
+]
 
 export interface Chapter extends BaseEntity {
   projectId: ID
@@ -24,6 +38,14 @@ export interface Chapter extends BaseEntity {
   kind: ChapterKind
   title: string
   summary?: string
+  /** Writing notes; not part of the script. */
+  notes: string
+  /** What the scene is meant to do for the story. */
+  purpose: string
+  status: ChapterStatus
+  targetWords: number | null
+  /** The story's own time, e.g. "Day 1 · morning". */
+  storyTime: string
   orderIndex: number
   wordCount: number
   /** Scenes only: the story ends after this scene. */
@@ -144,7 +166,11 @@ export interface ProjectCreateInput {
   description?: string
 }
 
-export type ProjectPatch = Partial<ProjectCreateInput>
+export type ProjectPatch = Partial<ProjectCreateInput> & {
+  /** null clears the goal. */
+  targetWords?: number | null
+  dailyGoal?: number | null
+}
 
 export interface ChapterCreateInput {
   projectId: ID
@@ -156,6 +182,12 @@ export interface ChapterCreateInput {
 export interface ChapterPatch {
   title?: string
   summary?: string
+  notes?: string
+  purpose?: string
+  storyTime?: string
+  status?: ChapterStatus
+  /** null clears the field. */
+  targetWords?: number | null
   /** null clears the field. */
   endingType?: EndingType | null
   endingName?: string | null
@@ -168,4 +200,324 @@ export type MoveDirection = 'up' | 'down'
 export interface Outline extends BaseEntity {
   projectId: ID
   content: string
+}
+
+/* Search and replace */
+
+export type SearchField =
+  | 'line.content'
+  | 'line.stageTag'
+  | 'line.jumpNote'
+  | 'option.text'
+  | 'option.conditionNote'
+  | 'chapter.title'
+  | 'chapter.summary'
+  | 'chapter.notes'
+  | 'chapter.purpose'
+  | 'chapter.storyTime'
+  | 'project.title'
+  | 'project.subtitle'
+  | 'project.description'
+  | 'outline'
+  | 'character.name'
+  | 'character.firstPerson'
+  | 'character.speechStyle'
+  | 'character.profile'
+  | 'variable.name'
+  | 'variable.description'
+
+export type SearchKind = 'lines' | 'chapters' | 'project' | 'outline' | 'characters' | 'variables'
+
+export const SEARCH_KINDS: readonly SearchKind[] = [
+  'lines',
+  'chapters',
+  'project',
+  'outline',
+  'characters',
+  'variables'
+]
+
+export const FIELD_KIND: Record<SearchField, SearchKind> = {
+  'line.content': 'lines',
+  'line.stageTag': 'lines',
+  'line.jumpNote': 'lines',
+  'option.text': 'lines',
+  'option.conditionNote': 'lines',
+  'chapter.title': 'chapters',
+  'chapter.summary': 'chapters',
+  'chapter.notes': 'chapters',
+  'chapter.purpose': 'chapters',
+  'chapter.storyTime': 'chapters',
+  'project.title': 'project',
+  'project.subtitle': 'project',
+  'project.description': 'project',
+  outline: 'outline',
+  'character.name': 'characters',
+  'character.firstPerson': 'characters',
+  'character.speechStyle': 'characters',
+  'character.profile': 'characters',
+  'variable.name': 'variables',
+  'variable.description': 'variables'
+}
+
+export const REPLACEABLE_FIELDS: readonly SearchField[] = [
+  'line.content',
+  'line.stageTag',
+  'line.jumpNote',
+  'option.text',
+  'option.conditionNote',
+  'chapter.title',
+  'chapter.summary',
+  'chapter.notes',
+  'chapter.purpose',
+  'chapter.storyTime'
+]
+
+export interface SearchScope {
+  chapterIds?: ID[]
+  lineTypes?: ScriptLineType[]
+  kinds?: SearchKind[]
+}
+
+export interface SearchInput {
+  projectId: ID
+  query: string
+  caseSensitive?: boolean
+  wholeWord?: boolean
+  /** The query is a regular expression, optionally written as /pattern/flags. */
+  regex?: boolean
+  scope?: SearchScope
+}
+
+export interface SearchResult {
+  /** Chapter owning the text: the scene for line fields; null outside chapters. */
+  chapterId: ID | null
+  chapterTitle: string
+  /** Scene to open when the result is followed. */
+  sceneId: ID | null
+  lineId?: ID
+  lineType?: ScriptLineType
+  /** Name of the speaking character, for dialogue lines. */
+  speaker?: string
+  field: SearchField
+  /** Full text of the searched field. */
+  content: string
+  matchStart: number
+  matchEnd: number
+}
+
+export type ReplaceTargetKind = 'scene' | 'chapter' | 'project'
+
+export interface ReplaceInput extends SearchInput {
+  replacement: string
+  /** What to replace in; the project when omitted. */
+  target?: { kind: ReplaceTargetKind; id?: ID }
+}
+
+/** One changed text field: a line text, an option text or a chapter field. */
+export interface ReplaceItem {
+  chapterId: ID
+  chapterTitle: string
+  sceneId: ID | null
+  lineId?: ID
+  field: SearchField
+  matches: number
+  before: string
+  after: string
+}
+
+export interface ReplacePreview {
+  items: ReplaceItem[]
+  /** Number of matches, i.e. the sum of items[].matches. */
+  matches: number
+  /** Scenes whose lines change; a snapshot is saved for each before replacing. */
+  sceneIds: ID[]
+}
+
+export interface ReplaceResult {
+  matches: number
+  /** Number of scenes that received a snapshot. */
+  snapshotted: number
+}
+
+/* Editing history */
+
+export type HistoryAction = 'edit' | 'insert' | 'delete' | 'move' | 'replace' | 'restore'
+
+export interface HistoryEntry {
+  id: ID
+  action: HistoryAction
+  timestamp: number
+  before: unknown
+  after: unknown
+}
+
+/* Script quality check */
+
+export type IssueSeverity = 'error' | 'warning' | 'info'
+
+export interface ScriptIssue {
+  id: string
+  ruleId: string
+  severity: IssueSeverity
+  /** Scene the issue is in; empty for project-wide issues such as an unused character. */
+  chapterId: ID
+  lineId?: ID
+  message: string
+  suggestion?: string
+  /** Values the message was built from, e.g. the term or the count. */
+  detail?: Record<string, string | number>
+}
+
+/* Glossary */
+
+export interface Term extends BaseEntity {
+  projectId: ID
+  name: string
+  category: string
+  description: string
+  /** Other spellings of the term found in the script. */
+  aliases: string[]
+  /** The spelling to use everywhere; the name when empty. */
+  preferredForm: string
+}
+
+export interface TermInput {
+  name: string
+  category: string
+  description: string
+  aliases: string[]
+  preferredForm: string
+}
+
+export const TERM_CATEGORIES = [
+  'person',
+  'place',
+  'organization',
+  'lore',
+  'jargon',
+  'proper'
+] as const
+
+export type TermCategory = (typeof TERM_CATEGORIES)[number]
+
+/* Plot threads (foreshadowing) */
+
+export type PlotThreadStatus = 'open' | 'planned' | 'resolved' | 'abandoned'
+
+export const PLOT_THREAD_STATUSES: readonly PlotThreadStatus[] = [
+  'open',
+  'planned',
+  'resolved',
+  'abandoned'
+]
+
+export type PlotThreadRelation =
+  'first_appearance' | 'planned_resolution' | 'actual_resolution' | 'related'
+
+export interface PlotThreadChapter {
+  id: ID
+  plotThreadId: ID
+  chapterId: ID
+  relation: PlotThreadRelation
+  createdAt: number
+}
+
+export interface PlotThread extends BaseEntity {
+  projectId: ID
+  title: string
+  description: string
+  status: PlotThreadStatus
+  firstChapterId: ID | null
+  plannedChapterId: ID | null
+  resolvedChapterId: ID | null
+  notes: string
+  characterIds: ID[]
+  /** Scenes linked to the thread, including the three above. */
+  links: PlotThreadChapter[]
+}
+
+export interface PlotThreadInput {
+  title: string
+  description: string
+  status: PlotThreadStatus
+  firstChapterId: ID | null
+  plannedChapterId: ID | null
+  resolvedChapterId: ID | null
+  notes: string
+  characterIds: ID[]
+  /** Scenes related to the thread beyond its appearance and resolution. */
+  relatedChapterIds: ID[]
+}
+
+/* Writing statistics */
+
+export interface ProjectStats {
+  words: number
+  chapters: number
+  scenes: number
+  lines: number
+  characters: number
+  variables: number
+  options: number
+  endings: number
+}
+
+export interface CharacterStat {
+  characterId: ID
+  words: number
+  lines: number
+  scenes: number
+  /** Share of all spoken words, from 0 to 1. */
+  share: number
+}
+
+export interface SceneStat {
+  sceneId: ID
+  title: string
+  /** Title of the parent chapter; empty for scenes at the project root. */
+  chapterTitle: string
+  words: number
+  targetWords: number | null
+  status: ChapterStatus
+}
+
+export interface DailyStat {
+  /** Local date as YYYY-MM-DD. */
+  date: string
+  words: number
+}
+
+export interface StatsOverview {
+  project: ProjectStats
+  characters: CharacterStat[]
+  scenes: SceneStat[]
+  /** Words written today. */
+  today: number
+  targetWords: number | null
+  dailyGoal: number | null
+}
+
+export interface WritingGoals {
+  targetWords: number | null
+  dailyGoal: number | null
+}
+
+/* Script export */
+
+export type ExportFormat = 'txt' | 'markdown' | 'html' | 'json'
+
+export const EXPORT_FORMATS: readonly ExportFormat[] = ['txt', 'markdown', 'html', 'json']
+
+export interface ExportOptions {
+  format: ExportFormat
+  /** Chapters and scenes to include; everything when empty. A chapter brings its scenes. */
+  chapterIds?: ID[]
+  includeChapterTitle: boolean
+  includeSceneTitle: boolean
+  includeCharacterName: boolean
+  /** Mark stage directions and narration as such. */
+  includeNarrationMarker: boolean
+  includeOptions: boolean
+  includeSummary: boolean
 }

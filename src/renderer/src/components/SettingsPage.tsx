@@ -21,6 +21,7 @@ import {
   type Language
 } from '../../../shared/settings'
 import { useSettings, useT } from '../stores/settings'
+import { ShortcutSettings } from './ShortcutSettings'
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon }
 
@@ -187,6 +188,8 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
           </select>
         </div>
       </section>
+
+      <ShortcutSettings />
     </main>
   )
 }

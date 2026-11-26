@@ -1,6 +1,39 @@
 export type ThemeSetting = 'system' | 'light' | 'dark'
 export type Language = 'zh-CN' | 'en' | 'ja'
 
+export type ShortcutCommand =
+  | 'save'
+  | 'find'
+  | 'undo'
+  | 'redo'
+  | 'insertDialogue'
+  | 'insertStage'
+  | 'moveLineUp'
+  | 'moveLineDown'
+
+export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
+  'save',
+  'find',
+  'undo',
+  'redo',
+  'insertDialogue',
+  'insertStage',
+  'moveLineUp',
+  'moveLineDown'
+]
+
+/** Electron accelerators, e.g. "CmdOrCtrl+Shift+Z"; saved in settings.json. */
+export const DEFAULT_SHORTCUTS: Record<ShortcutCommand, string> = {
+  save: 'CmdOrCtrl+S',
+  find: 'CmdOrCtrl+F',
+  undo: 'CmdOrCtrl+Z',
+  redo: 'CmdOrCtrl+Shift+Z',
+  insertDialogue: 'CmdOrCtrl+Enter',
+  insertStage: 'CmdOrCtrl+Shift+Enter',
+  moveLineUp: 'Alt+Up',
+  moveLineDown: 'Alt+Down'
+}
+
 export interface AppSettings {
   theme: ThemeSetting
   language: Language
@@ -8,6 +41,7 @@ export interface AppSettings {
   uiScale: number
   /** Font size in px for script lines and the outline editors. */
   editorFontSize: number
+  shortcuts: Record<ShortcutCommand, string>
 }
 
 export const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -20,7 +54,26 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   language: 'zh-CN',
   uiScale: 1,
-  editorFontSize: EDITOR_FONT_SIZE.initial
+  editorFontSize: EDITOR_FONT_SIZE.initial,
+  shortcuts: { ...DEFAULT_SHORTCUTS }
+}
+
+const MODIFIERS = ['CmdOrCtrl', 'Ctrl', 'Meta', 'Alt', 'Shift']
+const KEY_PATTERN =
+  /^(?:[0-9A-Z]|F\d{1,2}|Plus|Minus|Equal|Comma|Period|Slash|Backslash|Semicolon|Quote|LeftBracket|RightBracket|Backquote|Tilde|Up|Down|Left|Right|Enter|Return|Escape|Esc|Space|Tab|Backspace|Delete|Home|End|PageUp|PageDown)$/
+
+/** A modifier combination plus one key; bare keys are only allowed for the F keys. */
+export function isAccelerator(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const parts = value.split('+')
+  if (parts.some((p) => !p)) return false
+  const key = parts.pop()!
+  const mods = parts
+  return (
+    KEY_PATTERN.test(key) &&
+    mods.every((m) => MODIFIERS.includes(m)) &&
+    (mods.length > 0 || /^F\d{1,2}$/.test(key))
+  )
 }
 
 /** The next larger (dir 1) or smaller (dir -1) entry in UI_SCALES. */

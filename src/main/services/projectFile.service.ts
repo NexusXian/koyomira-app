@@ -2,12 +2,16 @@ import { randomUUID } from 'crypto'
 import { getDb } from '../db/client'
 import type {
   ChapterKind,
+  ChapterStatus,
   Condition,
   Effect,
   EndingType,
+  PlotThreadInput,
   Project,
-  ScriptLineDraft
+  ScriptLineDraft,
+  TermInput
 } from '../../shared/types'
+import { CHAPTER_STATUSES } from '../../shared/types'
 import { createChapter, listChapters, updateChapter } from './chapter.service'
 import { createCharacter, listCharacters } from './character.service'
 import { listLines, saveLines } from './line.service'
@@ -19,18 +23,22 @@ import {
   id,
   parseCharacter,
   parseDraft,
+  parseTerm,
+  parseThread,
   parseVariable
 } from './parse'
-import { createProject, getProject } from './project.service'
-import { arr, nullableStr, obj, oneOf, optStr, str, title } from './validate'
+import { createProject, getProject, updateProject } from './project.service'
+import { createTerm, listTerms } from './term.service'
+import { createThread, listThreads } from './thread.service'
+import { arr, nullableStr, obj, oneOf, optNatural, optStr, str, title } from './validate'
 import { createVariable, listVariables } from './variable.service'
 
 export const PROJECT_FILE_EXTENSION = 'koyomira'
 const FORMAT = 'koyomira-project'
 // Version 2 adds variables, conditions/effects and ending/route markers; version 3 replaces volumes
-// with chapters. Both still import.
-const FORMAT_VERSION = 3
-const READABLE_VERSIONS = [1, 2, 3]
+// with chapters; version 4 adds scene notes and status, goals, terms and plot threads. All import.
+const FORMAT_VERSION = 4
+const READABLE_VERSIONS = [1, 2, 3, 4]
 
 interface FileChapter {
   id: string
@@ -39,6 +47,11 @@ interface FileChapter {
   kind: ChapterKind | 'volume'
   title: string
   summary?: string
+  notes: string
+  purpose: string
+  status: ChapterStatus
+  targetWords: number | null
+  storyTime: string
   orderIndex: number
   endingType?: EndingType | null
   endingName?: string
@@ -75,7 +88,9 @@ export function exportProject(projectId: string): string {
     project: {
       title: project.title,
       subtitle: project.subtitle,
-      description: project.description
+      description: project.description,
+      targetWords: project.targetWords,
+      dailyGoal: project.dailyGoal
     },
     characters: listCharacters(projectId).map((c) => ({
       id: c.id,
@@ -99,12 +114,35 @@ export function exportProject(projectId: string): string {
       kind: c.kind,
       title: c.title,
       summary: c.summary,
+      notes: c.notes,
+      purpose: c.purpose,
+      status: c.status,
+      targetWords: c.targetWords,
+      storyTime: c.storyTime,
       orderIndex: c.orderIndex,
       endingType: c.endingType,
       endingName: c.endingName,
       routeName: c.routeName
     })),
     lines,
+    terms: listTerms(projectId).map((t) => ({
+      name: t.name,
+      category: t.category,
+      description: t.description,
+      aliases: t.aliases,
+      preferredForm: t.preferredForm
+    })),
+    plotThreads: listThreads(projectId).map((t) => ({
+      title: t.title,
+      description: t.description,
+      status: t.status,
+      firstChapterId: t.firstChapterId,
+      plannedChapterId: t.plannedChapterId,
+      resolvedChapterId: t.resolvedChapterId,
+      notes: t.notes,
+      characterIds: t.characterIds,
+      relatedChapterIds: t.links.filter((l) => l.relation === 'related').map((l) => l.chapterId)
+    })),
     outline: getOutline(projectId)?.content ?? null
   }
   return JSON.stringify(file)
@@ -130,6 +168,10 @@ export function importProject(json: string): Project {
     subtitle: optStr(meta.subtitle, 'project.subtitle', 200),
     description: optStr(meta.description, 'project.description', 5000)
   }
+  const goals = {
+    targetWords: optNatural(meta.targetWords, 'project.targetWords') ?? null,
+    dailyGoal: optNatural(meta.dailyGoal, 'project.dailyGoal') ?? null
+  }
   const characters = arr(root.characters, 'characters', 5000).map((v) => ({
     id: id(obj(v, 'character').id, 'character.id'),
     input: parseCharacter(v)
@@ -150,6 +192,12 @@ export function importProject(json: string): Project {
     root.outline === null || root.outline === undefined
       ? null
       : str(root.outline, 'outline', OUTLINE_MAX_LENGTH)
+  const terms: TermInput[] =
+    root.terms === undefined ? [] : arr(root.terms, 'terms', 20_000).map(parseTerm)
+  const plotThreads: PlotThreadInput[] =
+    root.plotThreads === undefined
+      ? []
+      : arr(root.plotThreads, 'plotThreads', 20_000).map(parseThread)
 
   const chapterIds = new Set<string>()
   for (const c of chapters) {
@@ -165,6 +213,7 @@ export function importProject(json: string): Project {
   const db = getDb()
   return db.transaction(() => {
     const project = createProject(projectInput)
+    if (goals.targetWords !== null || goals.dailyGoal !== null) updateProject(project.id, goals)
 
     const characterMap = new Map<string, string>()
     for (const c of characters) {
@@ -184,10 +233,24 @@ export function importProject(json: string): Project {
           kind: c.kind,
           title: c.title
         })
-        if (c.summary !== undefined || c.endingType || c.endingName || c.routeName) {
+        const isScene = c.kind === 'scene'
+        if (
+          c.summary !== undefined ||
+          c.notes ||
+          c.purpose ||
+          c.storyTime ||
+          c.targetWords !== null ||
+          c.status !== 'planned' ||
+          (isScene && (c.endingType || c.endingName || c.routeName))
+        ) {
           updateChapter(created.id, {
             summary: c.summary,
-            ...(c.kind === 'scene'
+            notes: c.notes,
+            purpose: c.purpose,
+            storyTime: c.storyTime,
+            targetWords: c.targetWords,
+            status: c.status,
+            ...(isScene
               ? {
                   endingType: c.endingType ?? null,
                   endingName: c.endingName ?? null,
@@ -210,10 +273,27 @@ export function importProject(json: string): Project {
       variableMap.set(v.id, createVariable(project.id, v.input).id)
     }
 
+    for (const t of terms) createTerm(project.id, t)
+
     // Only scenes can be jump targets; anything else in the file is dropped.
     const sceneIds = new Set(chapters.filter((c) => c.kind === 'scene').map((c) => c.id))
     const mapChapter = (v: string | null | undefined): string | null =>
       (v && sceneIds.has(v) && chapterMap.get(v)) || null
+    const mapCharacter = (v: string | null | undefined): string | null =>
+      (v && characterMap.get(v)) || null
+    const keepMapped = (ids: string[], map: (v: string) => string | null): string[] =>
+      ids.flatMap((x) => map(x) ?? [])
+    for (const t of plotThreads) {
+      createThread(project.id, {
+        ...t,
+        firstChapterId: mapChapter(t.firstChapterId),
+        plannedChapterId: mapChapter(t.plannedChapterId),
+        resolvedChapterId: mapChapter(t.resolvedChapterId),
+        characterIds: keepMapped(t.characterIds, mapCharacter),
+        relatedChapterIds: keepMapped(t.relatedChapterIds, mapChapter)
+      })
+    }
+
     // Rules whose variable is missing from the file are dropped.
     const mapRules = <T extends Condition | Effect>(rules: T[] | undefined): T[] | undefined => {
       const mapped = rules?.flatMap((r) => {
@@ -222,8 +302,6 @@ export function importProject(json: string): Project {
       })
       return mapped?.length ? mapped : undefined
     }
-    const mapCharacter = (v: string | null | undefined): string | null =>
-      (v && characterMap.get(v)) || null
     for (const [oldId, lines] of drafts) {
       saveLines(
         chapterMap.get(oldId)!,
@@ -254,19 +332,26 @@ function parseChapter(value: unknown, index: number, legacy: boolean): FileChapt
   if (typeof o.orderIndex !== 'number' || !Number.isFinite(o.orderIndex)) {
     throw new Error(`Invalid chapters[${index}].orderIndex: expected number`)
   }
+  const field = `chapters[${index}]`
   return {
-    id: id(o.id, `chapters[${index}].id`),
-    parentId: nullableStr(o.parentId, `chapters[${index}].parentId`, 64),
-    kind: oneOf(o.kind, legacy ? [...KINDS, 'volume'] : KINDS, `chapters[${index}].kind`),
-    title: title(o.title, `chapters[${index}].title`),
-    summary: optStr(o.summary, `chapters[${index}].summary`, 5000),
+    id: id(o.id, `${field}.id`),
+    parentId: nullableStr(o.parentId, `${field}.parentId`, 64),
+    kind: oneOf(o.kind, legacy ? [...KINDS, 'volume'] : KINDS, `${field}.kind`),
+    title: title(o.title, `${field}.title`),
+    summary: optStr(o.summary, `${field}.summary`, 5000),
+    notes: optStr(o.notes, `${field}.notes`, 5000) ?? '',
+    purpose: optStr(o.purpose, `${field}.purpose`, 5000) ?? '',
+    status:
+      o.status === undefined ? 'planned' : oneOf(o.status, CHAPTER_STATUSES, `${field}.status`),
+    targetWords: optNatural(o.targetWords, `${field}.targetWords`) ?? null,
+    storyTime: optStr(o.storyTime, `${field}.storyTime`, 200) ?? '',
     orderIndex: o.orderIndex,
     endingType:
       o.endingType === undefined || o.endingType === null
         ? null
-        : oneOf(o.endingType, ENDING_TYPES, `chapters[${index}].endingType`),
-    endingName: optStr(o.endingName, `chapters[${index}].endingName`, 100),
-    routeName: optStr(o.routeName, `chapters[${index}].routeName`, 100)
+        : oneOf(o.endingType, ENDING_TYPES, `${field}.endingType`),
+    endingName: optStr(o.endingName, `${field}.endingName`, 100),
+    routeName: optStr(o.routeName, `${field}.routeName`, 100)
   }
 }
 

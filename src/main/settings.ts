@@ -4,7 +4,9 @@ import { join } from 'path'
 import {
   DEFAULT_SETTINGS,
   EDITOR_FONT_SIZE,
+  isAccelerator,
   LANGUAGES,
+  SHORTCUT_COMMANDS,
   THEMES,
   UI_SCALES,
   type AppSettings,
@@ -48,6 +50,14 @@ function apply(): void {
 /** Takes valid fields from `value`; anything missing or invalid keeps its value from `base`. */
 function sanitize(value: unknown, base: AppSettings): AppSettings {
   const o = (typeof value === 'object' && value ? value : {}) as Record<string, unknown>
+  const raw = (typeof o.shortcuts === 'object' && o.shortcuts ? o.shortcuts : {}) as Record<
+    string,
+    unknown
+  >
+  const shortcuts = { ...base.shortcuts }
+  for (const command of SHORTCUT_COMMANDS) {
+    if (isAccelerator(raw[command])) shortcuts[command] = raw[command]
+  }
   return {
     theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
     language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language,
@@ -57,6 +67,7 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
       (o.editorFontSize as number) >= EDITOR_FONT_SIZE.min &&
       (o.editorFontSize as number) <= EDITOR_FONT_SIZE.max
         ? (o.editorFontSize as number)
-        : base.editorFontSize
+        : base.editorFontSize,
+    shortcuts
   }
 }

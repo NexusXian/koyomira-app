@@ -146,6 +146,13 @@ function TreeNode({
         >
           <KindIcon kind={node.kind} />
           <span className="tree-text">{node.title}</span>
+          {isScene && node.status !== 'planned' && (
+            <span
+              className={`status-dot ${node.status}`}
+              title={t(`status.${node.status}`)}
+              aria-label={t(`status.${node.status}`)}
+            />
+          )}
           {node.routeName && (
             <span
               className="tree-marker route"

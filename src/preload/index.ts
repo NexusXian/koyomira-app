@@ -45,6 +45,33 @@ const api: KoyomiraApi = {
     restore: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRestore, snapshotId),
     remove: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRemove, snapshotId)
   },
+  search: {
+    search: (input) => ipcRenderer.invoke(IPC.searchSearch, input),
+    previewReplace: (input) => ipcRenderer.invoke(IPC.searchPreviewReplace, input),
+    replace: (input) => ipcRenderer.invoke(IPC.searchReplace, input)
+  },
+  terms: {
+    list: (projectId) => ipcRenderer.invoke(IPC.termList, projectId),
+    create: (projectId, input) => ipcRenderer.invoke(IPC.termCreate, projectId, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.termUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.termRemove, id)
+  },
+  threads: {
+    list: (projectId) => ipcRenderer.invoke(IPC.threadList, projectId),
+    create: (projectId, input) => ipcRenderer.invoke(IPC.threadCreate, projectId, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.threadUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.threadRemove, id),
+    linkScene: (threadId, chapterId) => ipcRenderer.invoke(IPC.threadLink, threadId, chapterId),
+    unlinkScene: (linkId) => ipcRenderer.invoke(IPC.threadUnlink, linkId)
+  },
+  stats: {
+    overview: (projectId) => ipcRenderer.invoke(IPC.statsOverview, projectId),
+    daily: (projectId, days) => ipcRenderer.invoke(IPC.statsDaily, projectId, days),
+    setGoals: (projectId, goals) => ipcRenderer.invoke(IPC.statsGoals, projectId, goals)
+  },
+  exports: {
+    script: (projectId, options) => ipcRenderer.invoke(IPC.scriptExport, projectId, options)
+  },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     update: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch)

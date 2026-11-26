@@ -104,7 +104,7 @@ export type IssueKind =
   | 'unknownVariable'
   | 'unreachableLines'
   | 'unreachableScene'
-  | 'deadEnd'
+  | 'endingBranch'
 
 export interface FlowIssue {
   kind: IssueKind
@@ -118,6 +118,8 @@ export interface FlowAnalysis {
   edges: FlowEdge[]
   issues: FlowIssue[]
   reachable: Set<ID>
+  /** Scenes where the script runs out: no ending, no branch and no next scene. */
+  unfinished: Set<ID>
 }
 
 /**
@@ -137,6 +139,7 @@ export function analyzeFlow(
   const variableIds = new Set(variables.map((v) => v.id))
   const edges: FlowEdge[] = []
   const issues: FlowIssue[] = []
+  const unfinished = new Set<ID>()
 
   scenes.forEach((scene, index) => {
     const issue = (kind: IssueKind, lineId?: ID): void => {
@@ -147,6 +150,7 @@ export function analyzeFlow(
     }
     const lines = linesByChapter.get(scene.id) ?? []
     let ended = false
+    let exitLineId: ID | undefined
 
     for (const line of lines) {
       if (ended) {
@@ -174,7 +178,10 @@ export function analyzeFlow(
             conditional: Boolean(option.conditions?.length)
           })
         }
-        if (options.length > 0 && options.every((o) => o.targetChapterId)) ended = true
+        if (options.length > 0 && options.every((o) => o.targetChapterId)) {
+          ended = true
+          exitLineId = line.id
+        }
       } else if (line.type === 'jump') {
         checkRules(line.id, line.conditions)
         const target = line.jumpTargetChapterId
@@ -189,12 +196,17 @@ export function analyzeFlow(
             conditional: Boolean(line.conditions?.length)
           })
         }
-        if (target && !line.conditions?.length) ended = true
+        if (target && !line.conditions?.length) {
+          ended = true
+          exitLineId = line.id
+        }
       } else if (line.type === 'set') {
         checkRules(line.id, line.effects)
       }
     }
 
+    // The scene always leaves through the choice or jump, so the marked ending is never reached.
+    if (ended && scene.endingType) issue('endingBranch', exitLineId)
     if (!ended && !scene.endingType) {
       const next = scenes[index + 1]
       if (next) {
@@ -206,7 +218,7 @@ export function analyzeFlow(
           conditional: false
         })
       } else {
-        issue('deadEnd')
+        unfinished.add(scene.id)
       }
     }
   })
@@ -231,5 +243,5 @@ export function analyzeFlow(
     if (!reachable.has(s.id)) issues.push({ kind: 'unreachableScene', chapterId: s.id })
   }
 
-  return { scenes, startId, edges, issues, reachable }
+  return { scenes, startId, edges, issues, reachable, unfinished }
 }

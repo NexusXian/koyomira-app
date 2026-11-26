@@ -1,27 +1,53 @@
-import type {
-  ChapterKind,
-  CharacterInput,
-  ChoiceOption,
-  Condition,
-  ConditionOp,
-  Effect,
-  EffectOp,
-  EndingType,
-  ScriptLineDraft,
-  ScriptLineType,
-  VariableInput,
-  VariableType,
-  VariableValue
+import { createMatcher, TEXT_LIMITS } from '../../shared/search'
+import {
+  CHAPTER_STATUSES,
+  EXPORT_FORMATS,
+  PLOT_THREAD_STATUSES,
+  SEARCH_KINDS,
+  type ChapterPatch,
+  type ChapterKind,
+  type CharacterInput,
+  type ChoiceOption,
+  type Condition,
+  type ConditionOp,
+  type Effect,
+  type EffectOp,
+  type EndingType,
+  type ExportOptions,
+  type PlotThreadInput,
+  type ReplaceInput,
+  type ReplaceTargetKind,
+  type ScriptLineDraft,
+  type ScriptLineType,
+  type SearchInput,
+  type TermInput,
+  type VariableInput,
+  type VariableType,
+  type VariableValue,
+  type WritingGoals
 } from '../../shared/types'
-import { arr, nullableStr, obj, oneOf, optBool, optStr, str, title } from './validate'
+import {
+  arr,
+  bool,
+  nullableStr,
+  obj,
+  oneOf,
+  optBool,
+  optNatural,
+  optNullableStr,
+  optStr,
+  str,
+  title
+} from './validate'
 
 // Shared by IPC handlers and project import: both receive untrusted data.
 export const KINDS: readonly ChapterKind[] = ['chapter', 'scene']
-const LINE_TYPES: readonly ScriptLineType[] = ['dialogue', 'stage', 'choice', 'jump', 'set']
+export const LINE_TYPES: readonly ScriptLineType[] = ['dialogue', 'stage', 'choice', 'jump', 'set']
 export const ENDING_TYPES: readonly EndingType[] = ['good', 'normal', 'bad', 'true']
 const VARIABLE_TYPES: readonly VariableType[] = ['bool', 'number']
 const CONDITION_OPS: readonly ConditionOp[] = ['eq', 'ne', 'gt', 'ge', 'lt', 'le']
 const EFFECT_OPS: readonly EffectOp[] = ['set', 'add', 'sub']
+const REPLACE_TARGET_KINDS: readonly ReplaceTargetKind[] = ['scene', 'chapter', 'project']
 const MAX_RULES = 50
 // Variable names follow identifier rules so they export cleanly to script engines.
 const VARIABLE_NAME = /^[A-Za-z_\u3040-\u30ff\u3400-\u9fff][\w\u3040-\u30ff\u3400-\u9fff]*$/
@@ -62,11 +88,11 @@ export function parseDraft(value: unknown, index: number): ScriptLineDraft {
     characterId: nullableStr(o.characterId, 'characterId', 64),
     monologue: optBool(o.monologue, 'monologue'),
     emotionLabel: nullableStr(o.emotionLabel, 'emotionLabel', 100),
-    content: str(o.content, 'content'),
-    stageTag: optStr(o.stageTag, 'stageTag', 100),
+    content: str(o.content, 'content', TEXT_LIMITS.content),
+    stageTag: optStr(o.stageTag, 'stageTag', TEXT_LIMITS.stageTag),
     options: o.options === undefined ? undefined : arr(o.options, 'options', 100).map(parseOption),
     jumpTargetChapterId: nullableStr(o.jumpTargetChapterId, 'jumpTargetChapterId', 64),
-    jumpNote: optStr(o.jumpNote, 'jumpNote', 1000),
+    jumpNote: optStr(o.jumpNote, 'jumpNote', TEXT_LIMITS.jumpNote),
     conditions: parseRules(o.conditions, 'conditions', parseCondition),
     effects: parseRules(o.effects, 'effects', parseEffect)
   }
@@ -118,10 +144,143 @@ function parseOption(value: unknown): ChoiceOption {
   const o = obj(value, 'option')
   return {
     id: id(o.id, 'option.id'),
-    text: str(o.text, 'option.text', 1000),
+    text: str(o.text, 'option.text', TEXT_LIMITS.optionText),
     targetChapterId: nullableStr(o.targetChapterId, 'option.targetChapterId', 64),
-    conditionNote: optStr(o.conditionNote, 'option.conditionNote', 1000),
+    conditionNote: optStr(o.conditionNote, 'option.conditionNote', TEXT_LIMITS.optionNote),
     conditions: parseRules(o.conditions, 'option.conditions', parseCondition),
     effects: parseRules(o.effects, 'option.effects', parseEffect)
+  }
+}
+
+export function parseChapterPatch(value: unknown): ChapterPatch {
+  const o = obj(value, 'patch')
+  const patch: ChapterPatch = {}
+  if (o.title !== undefined) patch.title = title(o.title, 'title')
+  const summary = optStr(o.summary, 'summary', TEXT_LIMITS.chapterText)
+  if (summary !== undefined) patch.summary = summary
+  const notes = optStr(o.notes, 'notes', TEXT_LIMITS.chapterText)
+  if (notes !== undefined) patch.notes = notes
+  const purpose = optStr(o.purpose, 'purpose', TEXT_LIMITS.chapterText)
+  if (purpose !== undefined) patch.purpose = purpose
+  const storyTime = optStr(o.storyTime, 'storyTime', 200)
+  if (storyTime !== undefined) patch.storyTime = storyTime
+  if (o.status !== undefined) patch.status = oneOf(o.status, CHAPTER_STATUSES, 'status')
+  const targetWords = optNatural(o.targetWords, 'targetWords')
+  if (targetWords !== undefined) patch.targetWords = targetWords
+  if (o.endingType !== undefined) {
+    patch.endingType =
+      o.endingType === null ? null : oneOf(o.endingType, ENDING_TYPES, 'endingType')
+  }
+  const endingName = optNullableStr(o.endingName, 'endingName', 100)
+  if (endingName !== undefined) patch.endingName = endingName
+  const routeName = optNullableStr(o.routeName, 'routeName', 100)
+  if (routeName !== undefined) patch.routeName = routeName
+  return patch
+}
+
+export function parseSearchInput(value: unknown): SearchInput {
+  const o = obj(value, 'input')
+  const input: SearchInput = {
+    projectId: id(o.projectId, 'projectId'),
+    query: str(o.query, 'query', 10_000),
+    caseSensitive: optBool(o.caseSensitive, 'caseSensitive'),
+    wholeWord: optBool(o.wholeWord, 'wholeWord'),
+    regex: optBool(o.regex, 'regex')
+  }
+  if (o.scope !== undefined) {
+    const s = obj(o.scope, 'scope')
+    const ids = (field: string): string[] | undefined =>
+      s[field] === undefined ? undefined : arr(s[field], field).map((v) => id(v, field))
+    input.scope = {
+      chapterIds: ids('chapterIds'),
+      lineTypes:
+        s.lineTypes === undefined
+          ? undefined
+          : arr(s.lineTypes, 'lineTypes', 10).map((v) => oneOf(v, LINE_TYPES, 'lineTypes')),
+      kinds:
+        s.kinds === undefined
+          ? undefined
+          : arr(s.kinds, 'kinds', 10).map((v) => oneOf(v, SEARCH_KINDS, 'kinds'))
+    }
+  }
+  // A pattern JavaScript rejects fails here, once, instead of on every search.
+  if (input.regex) createMatcher({ ...input, regex: true })
+  return input
+}
+
+export function parseReplaceInput(value: unknown): ReplaceInput {
+  const o = obj(value, 'input')
+  const input: ReplaceInput = {
+    ...parseSearchInput(value),
+    replacement: str(o.replacement, 'replacement', 10_000)
+  }
+  if (o.target !== undefined) {
+    const t = obj(o.target, 'target')
+    input.target = {
+      kind: oneOf(t.kind, REPLACE_TARGET_KINDS, 'target.kind'),
+      id: t.id === undefined ? undefined : id(t.id, 'target.id')
+    }
+  }
+  return input
+}
+
+export function parseTerm(value: unknown): TermInput {
+  const o = obj(value, 'term')
+  const category = str(o.category, 'category', 50).trim()
+  if (!category) throw new Error('Invalid category: must not be empty')
+  const aliases =
+    o.aliases === undefined
+      ? []
+      : arr(o.aliases, 'aliases', 50)
+          .map((v, i) => str(v, `aliases[${i}]`, 200).trim())
+          .filter(Boolean)
+  return {
+    name: title(o.name, 'name'),
+    category,
+    description: optStr(o.description, 'description', 5000) ?? '',
+    aliases: [...new Set(aliases)],
+    preferredForm: (optStr(o.preferredForm, 'preferredForm', 200) ?? '').trim()
+  }
+}
+
+export function parseThread(value: unknown): PlotThreadInput {
+  const o = obj(value, 'thread')
+  const ids = (field: string, max: number): string[] =>
+    o[field] === undefined ? [] : arr(o[field], field, max).map((v) => id(v, field))
+  return {
+    title: title(o.title, 'title'),
+    description: optStr(o.description, 'description', 5000) ?? '',
+    status: o.status === undefined ? 'open' : oneOf(o.status, PLOT_THREAD_STATUSES, 'status'),
+    firstChapterId: nullableStr(o.firstChapterId, 'firstChapterId', 64),
+    plannedChapterId: nullableStr(o.plannedChapterId, 'plannedChapterId', 64),
+    resolvedChapterId: nullableStr(o.resolvedChapterId, 'resolvedChapterId', 64),
+    notes: optStr(o.notes, 'notes', 5000) ?? '',
+    characterIds: ids('characterIds', 100),
+    relatedChapterIds: ids('relatedChapterIds', 500)
+  }
+}
+
+export function parseExportOptions(value: unknown): ExportOptions {
+  const o = obj(value, 'options')
+  return {
+    format: oneOf(o.format, EXPORT_FORMATS, 'format'),
+    chapterIds:
+      o.chapterIds === undefined
+        ? undefined
+        : arr(o.chapterIds, 'chapterIds').map((v) => id(v, 'chapterIds')),
+    includeChapterTitle: bool(o.includeChapterTitle, 'includeChapterTitle'),
+    includeSceneTitle: bool(o.includeSceneTitle, 'includeSceneTitle'),
+    includeCharacterName: bool(o.includeCharacterName, 'includeCharacterName'),
+    includeNarrationMarker: bool(o.includeNarrationMarker, 'includeNarrationMarker'),
+    includeOptions: bool(o.includeOptions, 'includeOptions'),
+    includeSummary: bool(o.includeSummary, 'includeSummary')
+  }
+}
+
+export function parseGoals(value: unknown): WritingGoals {
+  const o = obj(value, 'goals')
+  return {
+    targetWords: optNatural(o.targetWords, 'targetWords') ?? null,
+    dailyGoal: optNatural(o.dailyGoal, 'dailyGoal') ?? null
   }
 }
