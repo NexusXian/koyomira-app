@@ -55,7 +55,7 @@ export function StatsPage({ onClose }: { onClose(): void }): React.JSX.Element {
   )
 
   return (
-    <main className="editor stats-page">
+    <main className="editor stats-page" data-tour="stats-page">
       <div className="editor-head">
         <h2>{t('stats.title')}</h2>
         {project && <span className="outline-project"> · {project.title}</span>}

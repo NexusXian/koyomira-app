@@ -19,6 +19,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { MessageKey } from '../../shared/messages'
+import { AnnotationPanel } from './components/AnnotationPanel'
 import { CharacterPanel } from './components/CharacterPanel'
 import { EmptyWorkspace } from './components/EmptyWorkspace'
 import { ExportDialog } from './components/ExportDialog'
@@ -40,6 +41,7 @@ import { LintPage } from './components/LintPage'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
 import { VariablePanel } from './components/VariablePanel'
+import { useAnnotations } from './stores/annotations'
 import { useHistory } from './stores/history'
 import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
 import { useNav, type Page } from './stores/nav'
@@ -142,11 +144,13 @@ function App(): React.JSX.Element {
     })
   }, [])
 
-  // The glossary and the threads are read by the scene editor as well as their own pages.
+  // The glossary and the threads are read by the scene editor as well as their own pages; the
+  // annotations by the scene editor and the side panel.
   useEffect(() => {
     if (!activeProjectId) return
     void useTerms.getState().load(activeProjectId)
     void useThreads.getState().load(activeProjectId)
+    void useAnnotations.getState().load(activeProjectId)
   }, [activeProjectId])
 
   const toggleTheme = (): void => {
@@ -253,6 +257,7 @@ function App(): React.JSX.Element {
           <ResizeHandle side="right" />
           <aside className="right-panel glass" style={{ width: widths.right }}>
             <div className="drag-region" />
+            <AnnotationPanel />
             <CharacterPanel />
             <VariablePanel />
             <SnapshotPanel />
@@ -274,7 +279,7 @@ function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX
     <>
       <ProjectBar onOpen={() => setPage('script')} />
       {activeProjectId && (
-        <nav className="nav-grid" aria-label={t('nav.label')}>
+        <nav className="nav-grid" data-tour="nav-grid" aria-label={t('nav.label')}>
           {NAV.map(({ page: target, key, icon: Icon }) => (
             <button
               key={target}

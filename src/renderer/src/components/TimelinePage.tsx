@@ -53,7 +53,7 @@ export function TimelinePage({
   }
 
   return (
-    <main className="editor timeline-page">
+    <main className="editor timeline-page" data-tour="timeline-page">
       <div className="editor-head">
         <h2>{t('timeline.title')}</h2>
         <span className="flow-stats">

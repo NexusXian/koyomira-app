@@ -1,4 +1,6 @@
 import type {
+  Annotation,
+  AnnotationStatus,
   Chapter,
   Character,
   ChapterKind,
@@ -80,6 +82,7 @@ export interface LineRow {
   type: ScriptLineType
   character_id: string | null
   monologue: number
+  narration: number
   emotion_label: string | null
   content: string
   stage_tag: string | null
@@ -168,6 +171,7 @@ export function toLine(r: LineRow): ScriptLine {
     type: r.type,
     characterId: r.character_id,
     monologue: r.monologue === 1,
+    narration: r.narration === 1,
     emotionLabel: r.emotion_label,
     content: r.content,
     stageTag: r.stage_tag ?? undefined,
@@ -321,6 +325,39 @@ export function toThread(r: PlotThreadRow, links: PlotThreadLinkRow[]): PlotThre
     notes: r.notes,
     characterIds: JSON.parse(r.character_ids) as string[],
     links: links.map(toThreadLink),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface AnnotationRow {
+  id: string
+  project_id: string
+  chapter_id: string
+  line_id: string | null
+  quote: string
+  body: string
+  status: AnnotationStatus
+  link_chapter_id: string | null
+  created_at: number
+  updated_at: number
+  version: number
+  /** 1 while the annotated line exists; not a column. */
+  anchored: number
+}
+
+export function toAnnotation(r: AnnotationRow): Annotation {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    chapterId: r.chapter_id,
+    lineId: r.line_id,
+    quote: r.quote,
+    body: r.body,
+    status: r.status,
+    linkChapterId: r.link_chapter_id,
+    anchored: r.anchored === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version

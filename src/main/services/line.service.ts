@@ -79,15 +79,16 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
   const owner = db.prepare('SELECT chapter_id FROM script_lines WHERE id = ?')
   const insert = db.prepare(
     `INSERT INTO script_lines (id, chapter_id, order_index, type, character_id, monologue,
-       emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note,
+       narration, emotion_label, content, stage_tag, options_json, jump_target_chapter_id, jump_note,
        conditions_json, effects_json, created_at, updated_at, version)
      VALUES (@id, @chapter_id, @order_index, @type, @character_id, @monologue,
-       @emotion_label, @content, @stage_tag, @options_json, @jump_target_chapter_id, @jump_note,
+       @narration, @emotion_label, @content, @stage_tag, @options_json, @jump_target_chapter_id, @jump_note,
        @conditions_json, @effects_json, @created_at, @updated_at, 1)`
   )
   const update = db.prepare(
     `UPDATE script_lines SET order_index = @order_index, type = @type, character_id = @character_id,
-       monologue = @monologue, emotion_label = @emotion_label, content = @content, stage_tag = @stage_tag,
+       monologue = @monologue, narration = @narration, emotion_label = @emotion_label,
+       content = @content, stage_tag = @stage_tag,
        options_json = @options_json, jump_target_chapter_id = @jump_target_chapter_id,
        jump_note = @jump_note, conditions_json = @conditions_json, effects_json = @effects_json,
        updated_at = @updated_at, version = version + 1
@@ -105,6 +106,7 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
         type: d.type,
         character_id: d.characterId ?? null,
         monologue: d.type === 'dialogue' && d.characterId && d.monologue ? 1 : 0,
+        narration: d.type === 'dialogue' && !d.characterId && d.narration ? 1 : 0,
         emotion_label: d.emotionLabel ?? null,
         content: d.content,
         stage_tag: d.stageTag ?? null,
@@ -145,6 +147,7 @@ const COMPARED: Array<keyof LineRow> = [
   'type',
   'character_id',
   'monologue',
+  'narration',
   'emotion_label',
   'content',
   'stage_tag',

@@ -123,7 +123,10 @@ export function SearchPanel(): React.JSX.Element {
 
   const label = (r: SearchResult): string => {
     if (r.field !== 'line.content') return t(FIELD_KEY[r.field])
-    if (r.lineType === 'dialogue') return r.speaker ?? t('speaker.none')
+    if (r.lineType === 'dialogue') {
+      if (r.narration) return t('speaker.narration')
+      return r.speaker ?? t('speaker.none')
+    }
     return r.lineType ? t(`line.${r.lineType}`) : t('search.field.line')
   }
   const canReplace = selected !== null && results[selected]?.lineId && !busy

@@ -75,7 +75,7 @@ export function LintPage({
   }
 
   return (
-    <main className="editor lint-page">
+    <main className="editor lint-page" data-tour="lint-page">
       <div className="editor-head">
         <h2>{t('lint.title')}</h2>
         <span className="lint-counts">

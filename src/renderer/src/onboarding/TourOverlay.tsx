@@ -26,6 +26,10 @@ interface Point {
   top: number
 }
 
+interface Placement extends Point {
+  side: TourStep['placement'] | 'over'
+}
+
 const hidden: CSSProperties = { visibility: 'hidden' }
 
 /** The highlighted area: the element plus clear space, kept inside the window. */
@@ -54,7 +58,7 @@ function maskClip({ left: x, top: y, width: w, height: h }: Box): string {
 const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const
 
 /** Preferred side, else the opposite side, else over the target; always inside the window. */
-function tooltipPosition(target: Box, tip: Box, side: TourStep['placement']): Point {
+function tooltipPosition(target: Box, tip: Box, side: TourStep['placement']): Placement {
   const { innerWidth: vw, innerHeight: vh } = window
   const within = (value: number, max: number): number => Math.max(EDGE, Math.min(max, value))
   const x = within(target.left + target.width / 2 - tip.width / 2, vw - EDGE - tip.width)
@@ -67,12 +71,13 @@ function tooltipPosition(target: Box, tip: Box, side: TourStep['placement']): Po
   }
   const fits = ({ left, top }: Point): boolean =>
     left >= EDGE && top >= EDGE && left + tip.width <= vw - EDGE && top + tip.height <= vh - EDGE
-  return (
-    [side, OPPOSITE[side]].map((s) => beside[s]).find(fits) ?? {
-      left: x,
-      top: within(target.top + GAP, vh - EDGE - tip.height)
-    }
-  )
+  const placed = ([side, OPPOSITE[side]] as const).find((s) => fits(beside[s]))
+  if (placed) return { ...beside[placed], side: placed }
+  return {
+    left: x,
+    top: within(target.top + GAP, vh - EDGE - tip.height),
+    side: 'over'
+  }
 }
 
 export function TourOverlay(): React.JSX.Element | null {
@@ -105,6 +110,7 @@ function Spotlight({ step }: { step: TourStep }): React.JSX.Element {
     const pop = popRef.current
     if (!mask || !ring || !pop) return
     if (step.route) useNav.getState().setPage(step.route)
+    step.prepare?.()
 
     let target: HTMLElement | null = null
     let observer: ResizeObserver | undefined
@@ -134,6 +140,7 @@ function Spotlight({ step }: { step: TourStep }): React.JSX.Element {
       const at = tooltipPosition(spot, pop.getBoundingClientRect(), step.placement)
       pop.style.left = `${at.left}px`
       pop.style.top = `${at.top}px`
+      pop.dataset.side = at.side
     }
 
     const show = (): void => {

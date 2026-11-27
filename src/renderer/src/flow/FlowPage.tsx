@@ -190,7 +190,7 @@ export function FlowPage({
   }
 
   return (
-    <main className="editor flow-page">
+    <main className="editor flow-page" data-tour="flow-page">
       <div className="editor-head">
         <h2>{t('flow.title')}</h2>
         {counts && (

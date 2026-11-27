@@ -94,7 +94,7 @@ export function SceneBoard({ onClose }: { onClose(): void }): React.JSX.Element 
   const total = groups.reduce((n, g) => n + g.scenes.length, 0)
 
   return (
-    <main className="editor board-page">
+    <main className="editor board-page" data-tour="board-page">
       <div className="editor-head">
         <h2>{t('board.title')}</h2>
         <span className="flow-stats">{t('board.stats', { n: total })}</span>

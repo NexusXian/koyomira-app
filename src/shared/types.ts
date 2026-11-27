@@ -131,6 +131,8 @@ export interface ScriptLine extends BaseEntity {
   characterId?: ID | null
   /** Dialogue spoken in the character's head; only meaningful with a speaker. */
   monologue?: boolean
+  /** Narration in a dialogue line without a speaker; only meaningful then. */
+  narration?: boolean
   emotionLabel?: string | null
   content: string
   stageTag?: string
@@ -299,6 +301,8 @@ export interface SearchResult {
   lineType?: ScriptLineType
   /** Name of the speaking character, for dialogue lines. */
   speaker?: string
+  /** Dialogue line without a speaker, marked as narration. */
+  narration?: boolean
   field: SearchField
   /** Full text of the searched field. */
   content: string
@@ -448,6 +452,39 @@ export interface PlotThreadInput {
   characterIds: ID[]
   /** Scenes related to the thread beyond its appearance and resolution. */
   relatedChapterIds: ID[]
+}
+
+/* Line annotations */
+
+export type AnnotationStatus = 'open' | 'done'
+
+export const ANNOTATION_STATUSES: readonly AnnotationStatus[] = ['open', 'done']
+
+/** A writer's note on one script line; not part of the script. */
+export interface Annotation extends BaseEntity {
+  projectId: ID
+  /** Scene the annotated line is in. */
+  chapterId: ID
+  /** Kept after the line is deleted, so the note can be attached to another line. */
+  lineId: ID | null
+  /** Text of the line as it was when the note was written or last attached. */
+  quote: string
+  body: string
+  status: AnnotationStatus
+  /** Scene the note refers to, e.g. where a foreshadowing pays off. */
+  linkChapterId: ID | null
+  /** false once the line is gone; computed when the note is read. */
+  anchored: boolean
+}
+
+export interface AnnotationInput {
+  body: string
+  status: AnnotationStatus
+  /** null detaches the note from its line. */
+  lineId: ID | null
+  quote: string
+  /** null clears the link. */
+  linkChapterId: ID | null
 }
 
 /* Writing statistics */

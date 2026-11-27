@@ -12,6 +12,7 @@ import type {
   TermInput
 } from '../../shared/types'
 import { CHAPTER_STATUSES } from '../../shared/types'
+import { createAnnotation, listAnnotations } from './annotation.service'
 import { createChapter, listChapters, updateChapter } from './chapter.service'
 import { createCharacter, listCharacters } from './character.service'
 import { listLines, saveLines } from './line.service'
@@ -21,6 +22,7 @@ import {
   KINDS,
   OUTLINE_MAX_LENGTH,
   id,
+  parseAnnotation,
   parseCharacter,
   parseDraft,
   parseTerm,
@@ -36,9 +38,10 @@ import { createVariable, listVariables } from './variable.service'
 export const PROJECT_FILE_EXTENSION = 'koyomira'
 const FORMAT = 'koyomira-project'
 // Version 2 adds variables, conditions/effects and ending/route markers; version 3 replaces volumes
-// with chapters; version 4 adds scene notes and status, goals, terms and plot threads. All import.
-const FORMAT_VERSION = 4
-const READABLE_VERSIONS = [1, 2, 3, 4]
+// with chapters; version 4 adds scene notes and status, goals, terms and plot threads; version 5
+// adds line annotations; version 6 separates narration from "no speaker". All import.
+const FORMAT_VERSION = 6
+const READABLE_VERSIONS = [1, 2, 3, 4, 5, 6]
 
 interface FileChapter {
   id: string
@@ -71,6 +74,7 @@ export function exportProject(projectId: string): string {
       type: l.type,
       characterId: l.characterId,
       monologue: l.monologue,
+      narration: l.narration,
       emotionLabel: l.emotionLabel,
       content: l.content,
       stageTag: l.stageTag,
@@ -143,6 +147,15 @@ export function exportProject(projectId: string): string {
       characterIds: t.characterIds,
       relatedChapterIds: t.links.filter((l) => l.relation === 'related').map((l) => l.chapterId)
     })),
+    // Line references use the file's line ids, which import maps to the new ones.
+    annotations: listAnnotations(projectId).map((a) => ({
+      chapterId: a.chapterId,
+      lineId: a.lineId,
+      quote: a.quote,
+      body: a.body,
+      status: a.status,
+      linkChapterId: a.linkChapterId
+    })),
     outline: getOutline(projectId)?.content ?? null
   }
   return JSON.stringify(file)
@@ -183,7 +196,8 @@ export function importProject(json: string): Project {
           id: id(obj(v, 'variable').id, 'variable.id'),
           input: parseVariable(v)
         }))
-  const legacy = root.version !== FORMAT_VERSION
+  const fileVersion = root.version as number
+  const legacy = fileVersion !== FORMAT_VERSION
   const chapters = dissolveVolumes(
     arr(root.chapters, 'chapters', 20_000).map((v, i) => parseChapter(v, i, legacy))
   )
@@ -198,6 +212,13 @@ export function importProject(json: string): Project {
     root.plotThreads === undefined
       ? []
       : arr(root.plotThreads, 'plotThreads', 20_000).map(parseThread)
+  const annotations =
+    root.annotations === undefined
+      ? []
+      : arr(root.annotations, 'annotations', 20_000).map((v, i) => ({
+          chapterId: id(obj(v, `annotations[${i}]`).chapterId, `annotations[${i}].chapterId`),
+          input: parseAnnotation(v)
+        }))
 
   const chapterIds = new Set<string>()
   for (const c of chapters) {
@@ -207,7 +228,16 @@ export function importProject(json: string): Project {
   const drafts = new Map<string, ScriptLineDraft[]>()
   for (const [chapterId, value] of Object.entries(linesByChapter)) {
     if (!chapterIds.has(chapterId)) continue
-    drafts.set(chapterId, arr(value, 'lines').map(parseDraft))
+    drafts.set(
+      chapterId,
+      arr(value, 'lines').map((v, i) => {
+        const draft = parseDraft(v, i)
+        // Files before version 6 showed a speakerless dialogue line as narration.
+        return fileVersion < 6 && draft.type === 'dialogue' && !draft.characterId
+          ? { ...draft, narration: true }
+          : draft
+      })
+    )
   }
 
   const db = getDb()
@@ -302,24 +332,40 @@ export function importProject(json: string): Project {
       })
       return mapped?.length ? mapped : undefined
     }
+    const lineMap = new Map<string, string>()
     for (const [oldId, lines] of drafts) {
       saveLines(
         chapterMap.get(oldId)!,
-        lines.map((l) => ({
-          ...l,
-          id: randomUUID(),
-          characterId: mapCharacter(l.characterId),
-          jumpTargetChapterId: mapChapter(l.jumpTargetChapterId),
-          conditions: mapRules(l.conditions),
-          effects: mapRules(l.effects),
-          options: l.options?.map((o) => ({
-            ...o,
-            targetChapterId: mapChapter(o.targetChapterId),
-            conditions: mapRules(o.conditions),
-            effects: mapRules(o.effects)
-          }))
-        }))
+        lines.map((l) => {
+          const newId = randomUUID()
+          lineMap.set(l.id, newId)
+          return {
+            ...l,
+            id: newId,
+            characterId: mapCharacter(l.characterId),
+            jumpTargetChapterId: mapChapter(l.jumpTargetChapterId),
+            conditions: mapRules(l.conditions),
+            effects: mapRules(l.effects),
+            options: l.options?.map((o) => ({
+              ...o,
+              targetChapterId: mapChapter(o.targetChapterId),
+              conditions: mapRules(o.conditions),
+              effects: mapRules(o.effects)
+            }))
+          }
+        })
       )
+    }
+
+    // A note whose scene is not in the file is dropped; one whose line is missing stays unanchored.
+    for (const { chapterId: oldChapterId, input } of annotations) {
+      const chapterId = chapterMap.get(oldChapterId)
+      if (!chapterId) continue
+      createAnnotation(project.id, chapterId, {
+        ...input,
+        lineId: (input.lineId && lineMap.get(input.lineId)) || null,
+        linkChapterId: mapChapter(input.linkChapterId)
+      })
     }
 
     if (outline) saveOutline(project.id, outline)

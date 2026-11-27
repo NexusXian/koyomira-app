@@ -76,7 +76,7 @@ export function ThreadsPage({
   }
 
   return (
-    <main className="editor threads-page">
+    <main className="editor threads-page" data-tour="threads-page">
       <div className="editor-head">
         <h2>{t('thread.title')}</h2>
         <span className="thread-progress" title={t('thread.progressTitle', { n: progress })}>

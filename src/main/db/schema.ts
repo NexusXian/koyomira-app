@@ -237,5 +237,28 @@ export const migrations: string[] = [
     UNIQUE(project_id, date)
   );
   CREATE INDEX idx_writing_daily_stats_project ON writing_daily_stats(project_id, date);
+  `,
+  `
+  -- line_id has no foreign key on purpose: a note outlives its line, so it can be attached again.
+  CREATE TABLE annotations (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    line_id TEXT,
+    quote TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+    link_chapter_id TEXT REFERENCES chapters(id) ON DELETE SET NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_annotations_project ON annotations(project_id, status);
+  CREATE INDEX idx_annotations_chapter ON annotations(chapter_id, created_at);
+  `,
+  `
+  ALTER TABLE script_lines ADD COLUMN narration INTEGER NOT NULL DEFAULT 0;
+  -- Before narration was separate from "no speaker", a speakerless dialogue line was narration.
+  UPDATE script_lines SET narration = 1 WHERE type = 'dialogue' AND character_id IS NULL;
   `
 ]

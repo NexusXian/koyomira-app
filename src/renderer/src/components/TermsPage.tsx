@@ -122,7 +122,7 @@ export function TermsPage({
   }
 
   return (
-    <main className="editor terms-page">
+    <main className="editor terms-page" data-tour="terms-page">
       <div className="editor-head">
         <h2>{t('term.title')}</h2>
         <input

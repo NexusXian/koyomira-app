@@ -61,6 +61,7 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
   const onboarding = (
     typeof o.onboarding === 'object' && o.onboarding ? o.onboarding : {}
   ) as Record<string, unknown>
+  const editorFont = typeof o.editorFont === 'string' ? o.editorFont.trim() : ''
   return {
     theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
     language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language,
@@ -71,6 +72,7 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
       (o.editorFontSize as number) <= EDITOR_FONT_SIZE.max
         ? (o.editorFontSize as number)
         : base.editorFontSize,
+    editorFont: editorFont && editorFont.length <= 120 ? editorFont : base.editorFont,
     shortcuts,
     onboarding: {
       welcomeVersion: version(onboarding.welcomeVersion, base.onboarding.welcomeVersion),

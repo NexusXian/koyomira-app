@@ -1,19 +1,20 @@
 import { create } from 'zustand'
 import { CURRENT_TOUR_VERSION, type OnboardingSettings } from '../../../shared/settings'
-import { TOUR_STEPS, type TourStep } from '../onboarding/tourSteps'
+import { TOURS, type TourId, type TourStep } from '../onboarding/tourSteps'
 import { useNav, type Page } from './nav'
 import { useSettings } from './settings'
 
 interface OnboardingState {
   welcomeOpen: boolean
   active: boolean
-  /** Index into TOUR_STEPS; TOUR_STEPS.length once the last step is passed. */
+  tourId: TourId
+  /** Index into the current tour's steps; its length once the last step is passed. */
   currentStep: number
-  /** Steps whose `when` passes, in tour order. */
+  /** Steps of the current tour whose `when` passes, in tour order. */
   steps: TourStep[]
   showWelcome(): void
   closeWelcome(): void
-  start(): void
+  start(id?: TourId): void
   next(): void
   previous(): void
   skip(): void
@@ -21,16 +22,16 @@ interface OnboardingState {
 }
 
 const applies = (step: TourStep): boolean => !step.when || step.when()
-const applicableSteps = (): TourStep[] => TOUR_STEPS.filter(applies)
+const applicableSteps = (id: TourId): TourStep[] => TOURS[id].filter(applies)
 
 /** First step from `from` on that applies; past the end when there is none. */
-function nextShown(from: number): number {
-  for (let i = from; i < TOUR_STEPS.length; i++) if (applies(TOUR_STEPS[i])) return i
-  return TOUR_STEPS.length
+function nextShown(id: TourId, from: number): number {
+  for (let i = from; i < TOURS[id].length; i++) if (applies(TOURS[id][i])) return i
+  return TOURS[id].length
 }
 
-function previousShown(from: number): number {
-  for (let i = from; i >= 0; i--) if (applies(TOUR_STEPS[i])) return i
+function previousShown(id: TourId, from: number): number {
+  for (let i = from; i >= 0; i--) if (applies(TOURS[id][i])) return i
   return 0
 }
 
@@ -50,7 +51,8 @@ function finish(patch: Partial<OnboardingSettings>): void {
 export const useOnboarding = create<OnboardingState>((set, get) => ({
   welcomeOpen: false,
   active: false,
-  currentStep: TOUR_STEPS.length,
+  tourId: 'basics',
+  currentStep: TOURS.basics.length,
   steps: [],
 
   showWelcome: () => {
@@ -64,15 +66,27 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
     record({ welcomeVersion: CURRENT_TOUR_VERSION })
   },
 
-  start: () => {
+  start: (id = 'basics') => {
     if (!get().active) returnPage = useNav.getState().page
-    set({ active: true, currentStep: nextShown(0), steps: applicableSteps() })
+    set({
+      active: true,
+      tourId: id,
+      currentStep: nextShown(id, 0),
+      steps: applicableSteps(id)
+    })
   },
 
-  next: () => set((s) => ({ currentStep: nextShown(s.currentStep + 1), steps: applicableSteps() })),
+  next: () =>
+    set((s) => ({
+      currentStep: nextShown(s.tourId, s.currentStep + 1),
+      steps: applicableSteps(s.tourId)
+    })),
 
   previous: () =>
-    set((s) => ({ currentStep: previousShown(s.currentStep - 1), steps: applicableSteps() })),
+    set((s) => ({
+      currentStep: previousShown(s.tourId, s.currentStep - 1),
+      steps: applicableSteps(s.tourId)
+    })),
 
   skip: () => {
     set({ active: false })

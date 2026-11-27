@@ -9,7 +9,7 @@ function lineText(line: ExportLine, o: ExportOptionsLike, l: ExportLabels): stri
         return [`${line.speaker}${line.monologue ? `（${l.monologue}）` : ''}：${line.text}`]
       }
       return [
-        !line.speaker && o.includeNarrationMarker ? `【${l.narrator}】${line.text}` : line.text
+        line.narration && o.includeNarrationMarker ? `【${l.narrator}】${line.text}` : line.text
       ]
     case 'choice': {
       const out = [`${l.choice}：${line.text}`]

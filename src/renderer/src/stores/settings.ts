@@ -1,6 +1,11 @@
 import { create } from 'zustand'
 import { translate, type MessageKey } from '../../../shared/messages'
-import { DEFAULT_SETTINGS, type AppSettings, type SettingsPatch } from '../../../shared/settings'
+import {
+  DEFAULT_SETTINGS,
+  editorFontStack,
+  type AppSettings,
+  type SettingsPatch
+} from '../../../shared/settings'
 
 interface SettingsState {
   settings: AppSettings
@@ -12,6 +17,7 @@ function applyToDocument(settings: AppSettings): void {
   const root = document.documentElement
   root.lang = settings.language
   root.style.setProperty('--editor-font-size', `${settings.editorFontSize}px`)
+  root.style.setProperty('--editor-font-family', editorFontStack(settings.editorFont))
   root.style.setProperty('--ui-scale', String(settings.uiScale))
 }
 

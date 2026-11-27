@@ -2,6 +2,12 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { IPC } from '../../shared/api'
 import type { MoveDirection } from '../../shared/types'
 import {
+  createAnnotation,
+  listAnnotations,
+  removeAnnotation,
+  updateAnnotation
+} from '../services/annotation.service'
+import {
   createChapter,
   listChapters,
   moveChapter,
@@ -42,10 +48,12 @@ import {
 import { exportProjectToFile, importProjectFromFile } from '../projectFile'
 import { exportScriptToFile } from '../scriptExport'
 import { getSettings, updateSettings } from '../settings'
+import { listSystemFonts } from '../fonts'
 import {
   KINDS,
   OUTLINE_MAX_LENGTH,
   id,
+  parseAnnotation,
   parseChapterPatch,
   parseCharacter,
   parseDraft,
@@ -141,6 +149,7 @@ export function registerIpc(
     onSettingsChanged()
     return settings
   })
+  ipcMain.handle(IPC.fontsList, (_e, refresh: unknown) => listSystemFonts(refresh === true))
 
   ipcMain.handle(IPC.outlineGet, (_e, projectId: unknown) => getOutline(id(projectId)))
   ipcMain.handle(IPC.outlineSave, (_e, projectId: unknown, content: unknown) =>
@@ -189,6 +198,25 @@ export function registerIpc(
     linkScene(id(threadId), id(chapterId, 'chapterId'))
   )
   ipcMain.handle(IPC.threadUnlink, (_e, linkId: unknown) => unlinkScene(id(linkId)))
+
+  ipcMain.handle(IPC.annotationList, (_e, projectId: unknown) =>
+    listAnnotations(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(
+    IPC.annotationCreate,
+    (_e, projectId: unknown, chapterId: unknown, input: unknown) =>
+      createAnnotation(
+        id(projectId, 'projectId'),
+        id(chapterId, 'chapterId'),
+        parseAnnotation(input)
+      )
+  )
+  ipcMain.handle(IPC.annotationUpdate, (_e, annotationId: unknown, input: unknown) =>
+    updateAnnotation(id(annotationId), parseAnnotation(input))
+  )
+  ipcMain.handle(IPC.annotationRemove, (_e, annotationId: unknown) =>
+    removeAnnotation(id(annotationId))
+  )
 
   ipcMain.handle(IPC.statsOverview, (_e, projectId: unknown) => getStatsOverview(id(projectId)))
   ipcMain.handle(IPC.statsDaily, (_e, projectId: unknown, days: unknown) =>

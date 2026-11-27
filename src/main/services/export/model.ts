@@ -32,6 +32,8 @@ export interface ExportLine {
   text: string
   speaker?: string
   monologue?: boolean
+  /** A dialogue line without a speaker, marked as narration. */
+  narration?: boolean
   emotion?: string
   options?: ExportOption[]
   /** Title of the jump's target scene. */
@@ -104,6 +106,7 @@ export function viewLine(
   if (line.type === 'dialogue') {
     if (speaker) view.speaker = speaker.name
     view.monologue = Boolean(speaker && line.monologue)
+    view.narration = Boolean(!speaker && line.narration)
     if (line.emotionLabel) view.emotion = line.emotionLabel
   } else if (line.type === 'stage') {
     if (line.stageTag)

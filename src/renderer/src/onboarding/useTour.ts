@@ -1,5 +1,5 @@
 import { useOnboarding } from '../stores/onboarding'
-import { TOUR_STEPS, type TourStep } from './tourSteps'
+import { TOURS, type TourStep } from './tourSteps'
 
 /** The current tour step, where it sits among the steps that apply, and how to move on. */
 export function useTour(): {
@@ -15,6 +15,7 @@ export function useTour(): {
   complete(): void
 } {
   const active = useOnboarding((s) => s.active)
+  const tourId = useOnboarding((s) => s.tourId)
   const currentStep = useOnboarding((s) => s.currentStep)
   const steps = useOnboarding((s) => s.steps)
   const next = useOnboarding((s) => s.next)
@@ -22,7 +23,8 @@ export function useTour(): {
   const skip = useOnboarding((s) => s.skip)
   const complete = useOnboarding((s) => s.complete)
 
-  const step = currentStep < TOUR_STEPS.length ? TOUR_STEPS[currentStep] : undefined
+  const tour = TOURS[tourId]
+  const step = currentStep < tour.length ? tour[currentStep] : undefined
   const position = step ? steps.indexOf(step) + 1 : 0
   return {
     active,

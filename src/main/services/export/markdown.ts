@@ -12,7 +12,7 @@ function lineMd(line: ExportLine, o: ExportOptionsLike, l: ExportLabels): string
         const tag = line.monologue ? `（${esc(l.monologue)}）` : ''
         return [`**${esc(line.speaker)}**${tag}：${line.monologue ? `*${text}*` : text}`]
       }
-      return [!line.speaker && o.includeNarrationMarker ? `*${text}*` : text]
+      return [line.narration && o.includeNarrationMarker ? `*${text}*` : text]
     }
     case 'choice': {
       const out = [`**${line.text ? text : esc(l.choice)}**`]

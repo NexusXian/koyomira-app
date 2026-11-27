@@ -18,7 +18,7 @@ function lineHtml(line: ExportLine, o: ExportOptionsLike, l: ExportLabels): stri
           `<p class="dialogue${line.monologue ? ' monologue' : ''}"><span class="speaker">${escapeHtml(line.speaker)}</span>${tag}${escapeHtml(line.text)}</p>`
         ]
       }
-      return [p(!line.speaker && o.includeNarrationMarker ? 'narration' : 'dialogue', line.text)]
+      return [p(line.narration ? 'narration' : 'dialogue', line.text)]
     }
     case 'choice': {
       const out = [p('question', line.text || l.choice)]

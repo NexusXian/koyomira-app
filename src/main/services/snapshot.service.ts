@@ -60,11 +60,14 @@ export function restoreSnapshot(snapshotId: string): RestoreResult {
   if (!row) throw new Error(`Snapshot not found: ${snapshotId}`)
   const snapshot = toSnapshot(row)
   const chapterRow = getChapter(snapshot.chapterId)
-  // Characters deleted after the snapshot was taken fall back to narration.
+  // Characters deleted after the snapshot was taken fall back to no speaker.
   const known = new Set(listCharacters(chapterRow.projectId).map((c) => c.id))
-  const drafts = (JSON.parse(snapshot.linesJson) as ScriptLineDraft[]).map((d) =>
-    d.characterId && !known.has(d.characterId) ? { ...d, characterId: null } : d
-  )
+  const drafts = (JSON.parse(snapshot.linesJson) as ScriptLineDraft[]).map((d) => ({
+    ...d,
+    characterId: d.characterId && known.has(d.characterId) ? d.characterId : null,
+    // Snapshots from before narration was its own flag stored narration as a speakerless line.
+    narration: d.narration ?? (d.type === 'dialogue' && !d.characterId)
+  }))
 
   const chapter = db.transaction(() => {
     createSnapshot(snapshot.chapterId, 'before_restore')
@@ -79,6 +82,7 @@ export function toDraft(line: ScriptLine): ScriptLineDraft {
     type: line.type,
     characterId: line.characterId,
     monologue: line.monologue,
+    narration: line.narration,
     emotionLabel: line.emotionLabel,
     content: line.content,
     stageTag: line.stageTag,

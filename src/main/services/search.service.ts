@@ -43,6 +43,7 @@ interface TextDoc {
   lineId?: string
   lineType?: ScriptLineType
   speaker?: string
+  narration?: boolean
 }
 
 function collectDocs(projectId: string, scope: SearchScope | undefined): TextDoc[] {
@@ -104,7 +105,9 @@ function collectDocs(projectId: string, scope: SearchScope | undefined): TextDoc
         ...at,
         lineId: line.id,
         lineType: line.type,
-        speaker: line.type === 'dialogue' ? speaker.get(line.characterId ?? '') : undefined
+        speaker: line.type === 'dialogue' ? speaker.get(line.characterId ?? '') : undefined,
+        narration:
+          line.type === 'dialogue' ? Boolean(!line.characterId && line.narration) : undefined
       }
       push({ field: 'line.content', text: line.content, ...lineAt })
       push({ field: 'line.stageTag', text: line.stageTag ?? '', ...lineAt })

@@ -64,6 +64,13 @@ const api: KoyomiraApi = {
     linkScene: (threadId, chapterId) => ipcRenderer.invoke(IPC.threadLink, threadId, chapterId),
     unlinkScene: (linkId) => ipcRenderer.invoke(IPC.threadUnlink, linkId)
   },
+  annotations: {
+    list: (projectId) => ipcRenderer.invoke(IPC.annotationList, projectId),
+    create: (projectId, chapterId, input) =>
+      ipcRenderer.invoke(IPC.annotationCreate, projectId, chapterId, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.annotationUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.annotationRemove, id)
+  },
   stats: {
     overview: (projectId) => ipcRenderer.invoke(IPC.statsOverview, projectId),
     daily: (projectId, days) => ipcRenderer.invoke(IPC.statsDaily, projectId, days),
@@ -75,6 +82,9 @@ const api: KoyomiraApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     update: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch)
+  },
+  fonts: {
+    list: (refresh) => ipcRenderer.invoke(IPC.fontsList, refresh === true)
   },
   app: {
     onFlushRequest: (handler) => {

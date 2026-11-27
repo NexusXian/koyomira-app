@@ -6,6 +6,7 @@ import { useT } from '../stores/settings'
 import { useWorkspace } from '../stores/workspace'
 import { fileToAvatar } from '../utils/image'
 import { Avatar } from './Avatar'
+import { PanelSection } from './PanelSection'
 
 const PALETTE = [
   '#e0607e',
@@ -39,9 +40,11 @@ export function CharacterPanel(): React.JSX.Element {
   const [editing, setEditing] = useState<Editing>(null)
 
   return (
-    <section className="panel-section" data-tour="character-panel">
-      <div className="side-heading">
-        <span>{t('character.heading', { n: characters.length })}</span>
+    <PanelSection
+      id="characters"
+      tour="character-panel"
+      title={t('character.heading', { n: characters.length })}
+      actions={
         <button
           className="icon-btn"
           title={t('character.new')}
@@ -50,7 +53,8 @@ export function CharacterPanel(): React.JSX.Element {
         >
           <UserPlus />
         </button>
-      </div>
+      }
+    >
       {characters.length === 0 && <p className="muted">{t('character.empty')}</p>}
       <ul className="character-list">
         {characters.map((c) => (
@@ -109,7 +113,7 @@ export function CharacterPanel(): React.JSX.Element {
           onClose={() => setEditing(null)}
         />
       )}
-    </section>
+    </PanelSection>
   )
 }
 

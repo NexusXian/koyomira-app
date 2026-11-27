@@ -1,5 +1,23 @@
 export type ThemeSetting = 'system' | 'light' | 'dark'
 export type Language = 'zh-CN' | 'en' | 'ja'
+export type EditorFont = 'system' | 'serif' | 'kai' | 'mono'
+
+/** Font stacks rather than names: the first family installed on the system wins. */
+export const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
+  system:
+    '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif',
+  serif: '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif',
+  kai: '"Kaiti SC", "STKaiti", KaiTi, "Noto Serif CJK SC", serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
+}
+export const EDITOR_FONTS: readonly EditorFont[] = ['system', 'serif', 'kai', 'mono']
+
+/** A preset id or an installed font family name, resolved to a CSS stack. */
+export function editorFontStack(value: string): string {
+  if (value in EDITOR_FONT_STACKS) return EDITOR_FONT_STACKS[value as EditorFont]
+  const family = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+  return `"${family}", ${EDITOR_FONT_STACKS.system}`
+}
 
 export type ShortcutCommand =
   | 'save'
@@ -41,7 +59,7 @@ export interface OnboardingSettings {
 }
 
 /** Bump when the welcome screen or the tour changes enough to show them again. */
-export const CURRENT_TOUR_VERSION = 1
+export const CURRENT_TOUR_VERSION = 2
 
 export const DEFAULT_ONBOARDING: OnboardingSettings = {
   welcomeVersion: 0,
@@ -56,6 +74,8 @@ export interface AppSettings {
   uiScale: number
   /** Font size in px for script lines and the outline editors. */
   editorFontSize: number
+  /** Typeface for script lines and the outline: a preset id or an installed family name. */
+  editorFont: string
   shortcuts: Record<ShortcutCommand, string>
   onboarding: OnboardingSettings
 }
@@ -76,6 +96,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'zh-CN',
   uiScale: 1,
   editorFontSize: EDITOR_FONT_SIZE.initial,
+  editorFont: 'system',
   shortcuts: { ...DEFAULT_SHORTCUTS },
   onboarding: { ...DEFAULT_ONBOARDING }
 }

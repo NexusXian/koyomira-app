@@ -1,4 +1,5 @@
 import {
+  ALargeSmall,
   Languages,
   Minus,
   Monitor,
@@ -21,6 +22,7 @@ import {
   type Language
 } from '../../../shared/settings'
 import { useSettings, useT } from '../stores/settings'
+import { FontPicker } from './FontPicker'
 import { ShortcutSettings } from './ShortcutSettings'
 
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon }
@@ -29,7 +31,7 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
   const t = useT()
   const settings = useSettings((s) => s.settings)
   const update = useSettings((s) => s.update)
-  const { uiScale, editorFontSize } = settings
+  const { uiScale, editorFontSize, editorFont } = settings
 
   return (
     <main className="editor settings-page">
@@ -121,6 +123,17 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
           <span className="settings-text">
             <span className="settings-label">
               <Type />
+              {t('settings.fontFamily')}
+            </span>
+            <span className="settings-hint">{t('settings.fontFamilyHint')}</span>
+          </span>
+          <FontPicker value={editorFont} onChange={(font) => void update({ editorFont: font })} />
+        </div>
+
+        <div className="settings-row">
+          <span className="settings-text">
+            <span className="settings-label">
+              <ALargeSmall />
               {t('settings.fontSize')}
             </span>
             <span className="settings-hint">{t('settings.fontSizeHint')}</span>

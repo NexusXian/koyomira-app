@@ -74,7 +74,7 @@ export function updateCharacter(id: string, input: CharacterInput): Character {
   return getCharacter(id)
 }
 
-/** Lines that referenced the character become narration (no speaker). */
+/** Lines that referenced the character become speakerless dialogue. */
 export function removeCharacter(id: string): void {
   const current = getCharacter(id)
   const db = getDb()

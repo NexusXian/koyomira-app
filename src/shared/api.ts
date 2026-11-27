@@ -1,4 +1,6 @@
 import type {
+  Annotation,
+  AnnotationInput,
   Chapter,
   ChapterCreateInput,
   Character,
@@ -74,12 +76,17 @@ export const IPC = {
   threadRemove: 'thread:remove',
   threadLink: 'thread:link-scene',
   threadUnlink: 'thread:unlink-scene',
+  annotationList: 'annotation:list',
+  annotationCreate: 'annotation:create',
+  annotationUpdate: 'annotation:update',
+  annotationRemove: 'annotation:remove',
   statsOverview: 'stats:overview',
   statsDaily: 'stats:daily',
   statsGoals: 'stats:set-goals',
   scriptExport: 'export:script',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
+  fontsList: 'fonts:list',
   flushRequest: 'app:flush-request',
   flushResult: 'app:flush-result',
   menuCommand: 'app:menu-command'
@@ -171,6 +178,13 @@ export interface KoyomiraApi {
     linkScene(threadId: ID, chapterId: ID): Promise<PlotThreadChapter>
     unlinkScene(linkId: ID): Promise<void>
   }
+  annotations: {
+    list(projectId: ID): Promise<Annotation[]>
+    /** The line is looked up in the database, so save the scene first. */
+    create(projectId: ID, chapterId: ID, input: AnnotationInput): Promise<Annotation>
+    update(id: ID, input: AnnotationInput): Promise<Annotation>
+    remove(id: ID): Promise<void>
+  }
   stats: {
     overview(projectId: ID): Promise<StatsOverview>
     /** The last `days` days, oldest first, including days without writing. */
@@ -184,6 +198,10 @@ export interface KoyomiraApi {
   settings: {
     get(): Promise<AppSettings>
     update(patch: SettingsPatch): Promise<AppSettings>
+  }
+  fonts: {
+    /** Family names installed on the system, sorted; `refresh` rescans after a font install. */
+    list(refresh?: boolean): Promise<string[]>
   }
   app: {
     /** Handler resolves true when the window may close. Returns an unsubscribe function. */

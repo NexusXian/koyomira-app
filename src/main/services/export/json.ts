@@ -14,6 +14,7 @@ export function serializeJson(doc: ExportDoc, exportedAt: number): string {
     text,
     speaker,
     monologue,
+    narration,
     emotion,
     options,
     target,
@@ -22,6 +23,7 @@ export function serializeJson(doc: ExportDoc, exportedAt: number): string {
     const out: Record<string, unknown> = { type, text }
     if (speaker !== undefined) out.speaker = speaker
     if (monologue) out.monologue = true
+    if (narration) out.narration = true
     if (emotion) out.emotion = emotion
     if (options?.length) out.options = options
     if (target !== undefined) out.target = target

@@ -1,9 +1,11 @@
 import { createMatcher, TEXT_LIMITS } from '../../shared/search'
 import {
+  ANNOTATION_STATUSES,
   CHAPTER_STATUSES,
   EXPORT_FORMATS,
   PLOT_THREAD_STATUSES,
   SEARCH_KINDS,
+  type AnnotationInput,
   type ChapterPatch,
   type ChapterKind,
   type CharacterInput,
@@ -87,6 +89,7 @@ export function parseDraft(value: unknown, index: number): ScriptLineDraft {
     type: oneOf(o.type, LINE_TYPES, `lines[${index}].type`),
     characterId: nullableStr(o.characterId, 'characterId', 64),
     monologue: optBool(o.monologue, 'monologue'),
+    narration: optBool(o.narration, 'narration'),
     emotionLabel: nullableStr(o.emotionLabel, 'emotionLabel', 100),
     content: str(o.content, 'content', TEXT_LIMITS.content),
     stageTag: optStr(o.stageTag, 'stageTag', TEXT_LIMITS.stageTag),
@@ -257,6 +260,19 @@ export function parseThread(value: unknown): PlotThreadInput {
     notes: optStr(o.notes, 'notes', 5000) ?? '',
     characterIds: ids('characterIds', 100),
     relatedChapterIds: ids('relatedChapterIds', 500)
+  }
+}
+
+export function parseAnnotation(value: unknown): AnnotationInput {
+  const o = obj(value, 'annotation')
+  const body = str(o.body, 'body', 5000).trim()
+  if (!body) throw new Error('Invalid body: must not be empty')
+  return {
+    body,
+    status: o.status === undefined ? 'open' : oneOf(o.status, ANNOTATION_STATUSES, 'status'),
+    lineId: nullableStr(o.lineId, 'lineId', 64),
+    quote: optStr(o.quote, 'quote', 500) ?? '',
+    linkChapterId: nullableStr(o.linkChapterId, 'linkChapterId', 64)
   }
 }
 

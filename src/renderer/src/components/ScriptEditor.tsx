@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   Clapperboard,
@@ -11,16 +11,19 @@ import {
   Save,
   Search,
   Split,
+  StickyNote,
   Trash2,
   TriangleAlert,
   Undo2,
   Variable,
   type LucideIcon
 } from 'lucide-react'
-import type { ID, ScriptLineDraft, ScriptLineType } from '../../../shared/types'
+import type { Annotation, ID, ScriptLineDraft, ScriptLineType } from '../../../shared/types'
 import { countWords } from '../../../shared/wordCount'
 import type { MessageKey } from '../../../shared/messages'
+import { useAnnotations } from '../stores/annotations'
 import { useHistory } from '../stores/history'
+import { useLayout } from '../stores/layout'
 import { askText } from '../stores/prompt'
 import { useSettings, useT } from '../stores/settings'
 import { useSearch } from '../stores/search'
@@ -28,6 +31,7 @@ import { useWorkspace, type SaveStatus } from '../stores/workspace'
 import { analyzeFlow, ENDING_COLORS, newOption, type IssueKind } from '../utils/branching'
 import { shortcutForEvent } from '../utils/shortcuts'
 import { ChoiceLine, JumpLine, SetLine } from './BranchLines'
+import { LineAnnotations } from './LineAnnotations'
 import { MenuButton } from './Menu'
 import { SceneMarkers } from './SceneMarkers'
 import { SceneNotes } from './SceneNotes'
@@ -135,6 +139,9 @@ export function ScriptEditor(): React.JSX.Element {
   const createChapter = useWorkspace((s) => s.createChapter)
   const focusLine = useWorkspace((s) => s.focusLine)
   const focusSeq = useWorkspace((s) => s.focusSeq)
+  const annotations = useAnnotations((s) => s.annotations)
+  const openLineId = useAnnotations((s) => s.openLineId)
+  const showNotes = useAnnotations((s) => s.show)
   const canUndo = useHistory((s) => s.undoCount > 0)
   const canRedo = useHistory((s) => s.redoCount > 0)
   const searchOpen = useSearch((s) => s.open)
@@ -157,6 +164,25 @@ export function ScriptEditor(): React.JSX.Element {
     }
     return map
   }, [flow])
+  // Notes of the open scene: how many sit on each line, and which have lost their line.
+  const chapterId = chapter?.id ?? null
+  const { noteCounts, lostNotes } = useMemo(() => {
+    const lineIds = new Set(lines.map((l) => l.id))
+    const noteCounts = new Map<ID, { total: number; open: number }>()
+    const lostNotes: Annotation[] = []
+    for (const a of annotations) {
+      if (a.chapterId !== chapterId || !a.lineId) continue
+      const count = noteCounts.get(a.lineId)
+      if (count) {
+        count.total++
+        if (a.status === 'open') count.open++
+      } else {
+        noteCounts.set(a.lineId, { total: 1, open: a.status === 'open' ? 1 : 0 })
+      }
+      if (!lineIds.has(a.lineId)) lostNotes.push(a)
+    }
+    return { noteCounts, lostNotes }
+  }, [annotations, chapterId, lines])
 
   if (!chapter) {
     return (
@@ -219,6 +245,7 @@ export function ScriptEditor(): React.JSX.Element {
           </button>
           <button
             className="icon-btn"
+            data-tour="search-button"
             onClick={() => useSearch.getState().show(true)}
             title={t('search.open')}
             aria-label={t('search.open')}
@@ -233,13 +260,32 @@ export function ScriptEditor(): React.JSX.Element {
       </div>
       <SceneNotes key={chapter.id} chapter={chapter} words={countWords(lines)} />
 
+      {lostNotes.length > 0 && (
+        <div className="scene-end lost-notes">
+          <StickyNote />
+          {t('annotation.orphaned', { n: lostNotes.length })}
+          <button
+            className="scene-end-link"
+            onClick={() => {
+              // The notes are the first section of the right panel, so opening it shows them.
+              const layout = useLayout.getState()
+              if (layout.collapsed.right) layout.toggleCollapsed('right')
+            }}
+          >
+            {t('annotation.review')}
+          </button>
+        </div>
+      )}
+
       <ol className="lines">
         {lines.map((line, i) => {
           const speaker =
             line.type === 'dialogue' ? characters.find((c) => c.id === line.characterId) : undefined
           const issues = lineIssues.get(line.id)
+          const notes = noteCounts.get(line.id)
           const TypeIcon = TYPE_ICON[line.type]
           const monologue = line.type === 'dialogue' && Boolean(speaker && line.monologue)
+          const narration = line.type === 'dialogue' && !speaker && Boolean(line.narration)
           const dropClass = showDrop
             ? dropIndex === i
               ? 'drop-before'
@@ -247,9 +293,8 @@ export function ScriptEditor(): React.JSX.Element {
                 ? 'drop-after'
                 : ''
             : ''
-          return (
+          const row = (
             <li
-              key={line.id}
               data-line-id={line.id}
               tabIndex={-1}
               className={`line ${line.type} ${monologue ? 'monologue' : ''} ${
@@ -305,8 +350,9 @@ export function ScriptEditor(): React.JSX.Element {
                   characters={characters}
                   value={line.characterId}
                   monologue={Boolean(line.monologue)}
-                  onChange={(characterId, isMonologue) =>
-                    update(i, { characterId, monologue: isMonologue })
+                  narration={Boolean(line.narration)}
+                  onChange={(characterId, isMonologue, isNarration) =>
+                    update(i, { characterId, monologue: isMonologue, narration: isNarration })
                   }
                 />
               ) : (
@@ -328,9 +374,11 @@ export function ScriptEditor(): React.JSX.Element {
                   placeholder={t(
                     line.type === 'stage'
                       ? 'line.stagePlaceholder'
-                      : monologue
-                        ? 'line.monologuePlaceholder'
-                        : 'line.dialoguePlaceholder'
+                      : narration
+                        ? 'line.narrationPlaceholder'
+                        : monologue
+                          ? 'line.monologuePlaceholder'
+                          : 'line.dialoguePlaceholder'
                   )}
                   onChange={(e) => update(i, { content: e.target.value })}
                 />
@@ -344,6 +392,19 @@ export function ScriptEditor(): React.JSX.Element {
                 >
                   <TriangleAlert />
                 </span>
+              )}
+              {notes && (
+                <button
+                  type="button"
+                  className={`line-notes-badge ${notes.open ? '' : 'done'}`}
+                  title={t('annotation.count', { n: notes.total })}
+                  aria-label={t('annotation.count', { n: notes.total })}
+                  aria-expanded={openLineId === line.id}
+                  onClick={() => showNotes(line.id)}
+                >
+                  <StickyNote />
+                  <span className="count">{notes.open || notes.total}</span>
+                </button>
               )}
               <span className="row-actions">
                 <button
@@ -361,6 +422,14 @@ export function ScriptEditor(): React.JSX.Element {
                 >
                   <Clapperboard />
                   {t('line.addStage')}
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={() => showNotes(line.id, { compose: true })}
+                  title={t('annotation.add')}
+                  aria-label={t('annotation.add')}
+                >
+                  <StickyNote />
                 </button>
                 <MenuButton
                   className="icon-btn"
@@ -388,6 +457,12 @@ export function ScriptEditor(): React.JSX.Element {
                 </button>
               </span>
             </li>
+          )
+          return (
+            <Fragment key={line.id}>
+              {row}
+              {openLineId === line.id && <LineAnnotations line={line} chapterId={chapter.id} />}
+            </Fragment>
           )
         })}
       </ol>

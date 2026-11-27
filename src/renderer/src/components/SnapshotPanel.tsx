@@ -1,6 +1,7 @@
 import { Camera, RotateCcw, Trash2 } from 'lucide-react'
 import { useSettings, useT } from '../stores/settings'
 import { useWorkspace } from '../stores/workspace'
+import { PanelSection } from './PanelSection'
 
 export function SnapshotPanel(): React.JSX.Element | null {
   const t = useT()
@@ -14,14 +15,18 @@ export function SnapshotPanel(): React.JSX.Element | null {
   if (!activeChapterId) return null
 
   return (
-    <section className="panel-section snapshots" data-tour="snapshot-panel">
-      <div className="side-heading">
-        <span>{t('snapshot.heading')}</span>
+    <PanelSection
+      id="snapshots"
+      className="snapshots"
+      tour="snapshot-panel"
+      title={t('snapshot.heading')}
+      actions={
         <button className="icon-btn" onClick={() => void createSnapshot()}>
           <Camera />
           {t('snapshot.save')}
         </button>
-      </div>
+      }
+    >
       {snapshots.length === 0 && <p className="muted">{t('snapshot.empty')}</p>}
       <ul>
         {snapshots.map((s) => (
@@ -64,6 +69,6 @@ export function SnapshotPanel(): React.JSX.Element | null {
           </li>
         ))}
       </ul>
-    </section>
+    </PanelSection>
   )
 }

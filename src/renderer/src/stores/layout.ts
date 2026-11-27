@@ -3,6 +3,9 @@ import { create } from 'zustand'
 import type { ID } from '../../../shared/types'
 
 export type Side = 'left' | 'right'
+export type PanelKey = 'annotations' | 'characters' | 'variables' | 'snapshots'
+
+const PANEL_KEYS: readonly PanelKey[] = ['annotations', 'characters', 'variables', 'snapshots']
 
 export const WIDTH_LIMITS: Record<Side, { min: number; max: number; initial: number }> = {
   left: { min: 200, max: 480, initial: 270 },
@@ -19,10 +22,14 @@ interface LayoutState {
   collapsed: Record<Side, boolean>
   /** Chapters whose scenes are hidden in the sidebar tree. */
   folded: ID[]
+  /** Right-panel sections that are expanded; the rest show only their heading. */
+  expanded: Record<PanelKey, boolean>
   setWidth(side: Side, width: number, max?: number): void
   resetWidth(side: Side): void
   toggleCollapsed(side: Side): void
   toggleFolded(id: ID): void
+  toggleSection(id: PanelKey): void
+  expandSection(id: PanelKey): void
 }
 
 function clamp(side: Side, width: number, cap = Infinity): number {
@@ -30,18 +37,32 @@ function clamp(side: Side, width: number, cap = Infinity): number {
   return Math.round(Math.max(min, Math.min(max, cap, width)))
 }
 
-function load(): Pick<LayoutState, 'widths' | 'collapsed' | 'folded'> {
+function load(): Pick<LayoutState, 'widths' | 'collapsed' | 'folded' | 'expanded'> {
   const widths = { left: WIDTH_LIMITS.left.initial, right: WIDTH_LIMITS.right.initial }
   const collapsed = { left: false, right: false }
+  const expanded = {
+    annotations: true,
+    characters: true,
+    variables: true,
+    snapshots: true
+  }
   let folded: ID[] = []
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<
       Record<Side, unknown>
-    > & { collapsed?: Partial<Record<Side, unknown>>; folded?: unknown }
+    > & {
+      collapsed?: Partial<Record<Side, unknown>>
+      folded?: unknown
+      expanded?: Partial<Record<PanelKey, unknown>>
+    }
     for (const side of ['left', 'right'] as const) {
       const width = saved[side]
       if (typeof width === 'number') widths[side] = clamp(side, width)
       collapsed[side] = saved.collapsed?.[side] === true
+    }
+    for (const key of PANEL_KEYS) {
+      const value = saved.expanded?.[key]
+      if (typeof value === 'boolean') expanded[key] = value
     }
     folded = Array.isArray(saved.folded)
       ? saved.folded.filter((x): x is ID => typeof x === 'string')
@@ -49,13 +70,13 @@ function load(): Pick<LayoutState, 'widths' | 'collapsed' | 'folded'> {
   } catch {
     // Corrupt storage falls back to the defaults.
   }
-  return { widths, collapsed, folded }
+  return { widths, collapsed, folded, expanded }
 }
 
 export const useLayout = create<LayoutState>((set, get) => {
   const persist = (): void => {
-    const { widths, collapsed, folded } = get()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...widths, collapsed, folded }))
+    const { widths, collapsed, folded, expanded } = get()
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...widths, collapsed, folded, expanded }))
   }
   return {
     ...load(),
@@ -75,6 +96,15 @@ export const useLayout = create<LayoutState>((set, get) => {
       set((s) => ({
         folded: s.folded.includes(id) ? s.folded.filter((x) => x !== id) : [...s.folded, id]
       }))
+      persist()
+    },
+    toggleSection: (id) => {
+      set((s) => ({ expanded: { ...s.expanded, [id]: !s.expanded[id] } }))
+      persist()
+    },
+    expandSection: (id) => {
+      if (get().expanded[id]) return
+      set((s) => ({ expanded: { ...s.expanded, [id]: true } }))
       persist()
     }
   }

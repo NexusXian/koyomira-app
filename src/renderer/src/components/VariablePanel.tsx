@@ -6,6 +6,7 @@ import { useT } from '../stores/settings'
 import { useWorkspace } from '../stores/workspace'
 import { defaultValueFor } from '../utils/branching'
 import { NumberField } from './NumberField'
+import { PanelSection } from './PanelSection'
 
 type Editing = { mode: 'new' } | { mode: 'edit'; variable: Variable } | null
 
@@ -18,9 +19,11 @@ export function VariablePanel(): React.JSX.Element {
   const [editing, setEditing] = useState<Editing>(null)
 
   return (
-    <section className="panel-section" data-tour="variable-panel">
-      <div className="side-heading">
-        <span>{t('variable.heading', { n: variables.length })}</span>
+    <PanelSection
+      id="variables"
+      tour="variable-panel"
+      title={t('variable.heading', { n: variables.length })}
+      actions={
         <button
           className="icon-btn"
           title={t('variable.new')}
@@ -29,7 +32,8 @@ export function VariablePanel(): React.JSX.Element {
         >
           <Plus />
         </button>
-      </div>
+      }
+    >
       {variables.length === 0 && <p className="muted">{t('variable.empty')}</p>}
       <ul className="variable-list">
         {variables.map((v) => {
@@ -76,7 +80,7 @@ export function VariablePanel(): React.JSX.Element {
           onClose={() => setEditing(null)}
         />
       )}
-    </section>
+    </PanelSection>
   )
 }
 
