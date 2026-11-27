@@ -51,7 +51,7 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
   }
 
   return (
-    <section className="side-section grow">
+    <section className="side-section grow" data-tour="chapter-tree">
       <div className="side-heading">
         <span>{t('tree.heading', { n: totalWords })}</span>
         <span className="row-actions always">

@@ -34,6 +34,21 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutCommand, string> = {
   moveLineDown: 'Alt+Down'
 }
 
+export interface OnboardingSettings {
+  welcomeVersion: number
+  completedTourVersion: number
+  dismissedTourVersion: number
+}
+
+/** Bump when the welcome screen or the tour changes enough to show them again. */
+export const CURRENT_TOUR_VERSION = 1
+
+export const DEFAULT_ONBOARDING: OnboardingSettings = {
+  welcomeVersion: 0,
+  completedTourVersion: 0,
+  dismissedTourVersion: 0
+}
+
 export interface AppSettings {
   theme: ThemeSetting
   language: Language
@@ -42,6 +57,12 @@ export interface AppSettings {
   /** Font size in px for script lines and the outline editors. */
   editorFontSize: number
   shortcuts: Record<ShortcutCommand, string>
+  onboarding: OnboardingSettings
+}
+
+/** Settings to change. `onboarding` may list single fields; the others keep their saved value. */
+export type SettingsPatch = Partial<Omit<AppSettings, 'onboarding'>> & {
+  onboarding?: Partial<OnboardingSettings>
 }
 
 export const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -55,7 +76,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'zh-CN',
   uiScale: 1,
   editorFontSize: EDITOR_FONT_SIZE.initial,
-  shortcuts: { ...DEFAULT_SHORTCUTS }
+  shortcuts: { ...DEFAULT_SHORTCUTS },
+  onboarding: { ...DEFAULT_ONBOARDING }
 }
 
 const MODIFIERS = ['CmdOrCtrl', 'Ctrl', 'Meta', 'Alt', 'Shift']

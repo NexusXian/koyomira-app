@@ -216,7 +216,8 @@ button,
 input,
 textarea,
 select,
-.modal {
+.modal,
+.tour-pop {
   -webkit-app-region: no-drag;
 }
 
@@ -1094,7 +1095,8 @@ button.swatch:hover:not(:disabled) {
   justify-content: flex-start;
   text-align: left;
 }
-.sidebar-footer .theme-btn {
+.sidebar-footer .theme-btn,
+.sidebar-footer .help-btn {
   min-width: 36px;
 }
 .icon-btn.active {
@@ -3616,4 +3618,91 @@ select:focus {
   color: var(--accent);
   border-color: var(--accent);
   font-family: inherit;
+}
+
+/* First-launch welcome */
+.welcome-dialog {
+  width: 340px;
+  gap: 6px;
+  padding: 28px 24px 16px;
+  text-align: center;
+}
+.welcome-dialog .welcome-icon {
+  margin: 0 auto 10px;
+}
+.welcome-dialog h1 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.welcome-dialog p {
+  color: var(--text-2);
+}
+.welcome-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.welcome-actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.welcome-skip {
+  align-self: center;
+  color: var(--text-3);
+}
+
+/* Spotlight tour: a mask with a hole over the highlighted element, plus its tooltip */
+.tour-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.42);
+}
+.tour-ring {
+  position: fixed;
+  z-index: 90;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--accent);
+  pointer-events: none;
+}
+.tour-pop {
+  position: fixed;
+  z-index: 90;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+}
+.tour-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tour-progress {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.tour-body h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tour-body p {
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.tour-skip {
+  margin-right: auto;
+  color: var(--text-3);
 }

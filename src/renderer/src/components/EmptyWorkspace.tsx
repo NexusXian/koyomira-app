@@ -10,7 +10,7 @@ export function EmptyWorkspace({ onOpen }: { onOpen(): void }): React.JSX.Elemen
   return (
     <main className="editor empty welcome">
       <h2 className="welcome-title">{t('app.emptyProject')}</h2>
-      <div className="welcome-cards">
+      <div className="welcome-cards" data-tour="welcome-cards">
         <button
           className="welcome-card"
           onClick={async () => {

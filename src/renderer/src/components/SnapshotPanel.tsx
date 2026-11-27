@@ -14,7 +14,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
   if (!activeChapterId) return null
 
   return (
-    <section className="panel-section snapshots">
+    <section className="panel-section snapshots" data-tour="snapshot-panel">
       <div className="side-heading">
         <span>{t('snapshot.heading')}</span>
         <button className="icon-btn" onClick={() => void createSnapshot()}>

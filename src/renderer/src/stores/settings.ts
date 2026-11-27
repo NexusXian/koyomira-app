@@ -1,11 +1,11 @@
 import { create } from 'zustand'
 import { translate, type MessageKey } from '../../../shared/messages'
-import { DEFAULT_SETTINGS, type AppSettings } from '../../../shared/settings'
+import { DEFAULT_SETTINGS, type AppSettings, type SettingsPatch } from '../../../shared/settings'
 
 interface SettingsState {
   settings: AppSettings
   load(): Promise<void>
-  update(patch: Partial<AppSettings>): Promise<void>
+  update(patch: SettingsPatch): Promise<void>
 }
 
 function applyToDocument(settings: AppSettings): void {

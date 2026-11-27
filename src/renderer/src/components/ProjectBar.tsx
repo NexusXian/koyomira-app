@@ -24,7 +24,7 @@ export function ProjectBar({ onOpen }: { onOpen(): void }): React.JSX.Element {
   const exportProject = useWorkspace((s) => s.exportProject)
 
   return (
-    <section className="side-section">
+    <section className="side-section" data-tour="project-bar">
       <div className="side-heading">
         <span>{t('project.heading')}</span>
         <MenuButton

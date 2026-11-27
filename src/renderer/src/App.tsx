@@ -22,6 +22,7 @@ import type { MessageKey } from '../../shared/messages'
 import { CharacterPanel } from './components/CharacterPanel'
 import { EmptyWorkspace } from './components/EmptyWorkspace'
 import { ExportDialog } from './components/ExportDialog'
+import { HelpButton } from './components/HelpButton'
 import { MenuButton } from './components/Menu'
 import { ProjectBar } from './components/ProjectBar'
 import { PromptDialog } from './components/PromptDialog'
@@ -42,6 +43,7 @@ import { VariablePanel } from './components/VariablePanel'
 import { useHistory } from './stores/history'
 import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
 import { useNav, type Page } from './stores/nav'
+import { useOnboarding } from './stores/onboarding'
 import { useOutline } from './stores/outline'
 import { useSearch } from './stores/search'
 import { useSettings, useT } from './stores/settings'
@@ -76,6 +78,7 @@ function App(): React.JSX.Element {
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
   const [exportOpen, setExportOpen] = useState(false)
+  const [initialized, setInitialized] = useState(false)
   const hasRight = Boolean(activeProjectId) && page === 'script'
   const showLeft = !collapsed.left
   const showRight = hasRight && !collapsed.right
@@ -122,8 +125,14 @@ function App(): React.JSX.Element {
   )
 
   useEffect(() => {
-    void useSettings.getState().load()
-    void useWorkspace.getState().loadProjects()
+    // The welcome dialog depends on the saved settings, so the UI waits for both loads.
+    void Promise.allSettled([
+      useSettings.getState().load(),
+      useWorkspace.getState().loadProjects()
+    ]).then(() => {
+      setInitialized(true)
+      useOnboarding.getState().showWelcome()
+    })
     return window.api.app.onFlushRequest(async () => {
       const [lines, outline] = await Promise.all([
         useWorkspace.getState().flush(),
@@ -145,6 +154,8 @@ function App(): React.JSX.Element {
   }
 
   const toScript = (): void => setPage('script')
+
+  if (!initialized) return <div className={`app platform-${window.api.platform}`} />
 
   return (
     <div className={`app platform-${window.api.platform} ${showLeft ? '' : 'left-collapsed'}`}>
@@ -288,6 +299,7 @@ function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX
           <Settings />
           {t('settings.open')}
         </button>
+        <HelpButton />
         <button
           className="icon-btn theme-btn"
           onClick={onToggleTheme}

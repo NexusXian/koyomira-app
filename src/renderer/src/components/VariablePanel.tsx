@@ -18,7 +18,7 @@ export function VariablePanel(): React.JSX.Element {
   const [editing, setEditing] = useState<Editing>(null)
 
   return (
-    <section className="panel-section">
+    <section className="panel-section" data-tour="variable-panel">
       <div className="side-heading">
         <span>{t('variable.heading', { n: variables.length })}</span>
         <button

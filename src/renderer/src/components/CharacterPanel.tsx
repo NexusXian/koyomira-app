@@ -39,7 +39,7 @@ export function CharacterPanel(): React.JSX.Element {
   const [editing, setEditing] = useState<Editing>(null)
 
   return (
-    <section className="panel-section">
+    <section className="panel-section" data-tour="character-panel">
       <div className="side-heading">
         <span>{t('character.heading', { n: characters.length })}</span>
         <button

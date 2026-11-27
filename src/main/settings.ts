@@ -58,6 +58,9 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
   for (const command of SHORTCUT_COMMANDS) {
     if (isAccelerator(raw[command])) shortcuts[command] = raw[command]
   }
+  const onboarding = (
+    typeof o.onboarding === 'object' && o.onboarding ? o.onboarding : {}
+  ) as Record<string, unknown>
   return {
     theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
     language: LANGUAGES.includes(o.language as Language) ? (o.language as Language) : base.language,
@@ -68,6 +71,22 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
       (o.editorFontSize as number) <= EDITOR_FONT_SIZE.max
         ? (o.editorFontSize as number)
         : base.editorFontSize,
-    shortcuts
+    shortcuts,
+    onboarding: {
+      welcomeVersion: version(onboarding.welcomeVersion, base.onboarding.welcomeVersion),
+      completedTourVersion: version(
+        onboarding.completedTourVersion,
+        base.onboarding.completedTourVersion
+      ),
+      dismissedTourVersion: version(
+        onboarding.dismissedTourVersion,
+        base.onboarding.dismissedTourVersion
+      )
+    }
   }
+}
+
+/** A whole number >= 0; anything else keeps the previous value. */
+function version(value: unknown, fallback: number): number {
+  return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : fallback
 }

@@ -158,7 +158,13 @@ export function ScriptEditor(): React.JSX.Element {
     return map
   }, [flow])
 
-  if (!chapter) return <main className="editor empty">{t('editor.empty')}</main>
+  if (!chapter) {
+    return (
+      <main className="editor empty" data-tour="script-editor">
+        {t('editor.empty')}
+      </main>
+    )
+  }
 
   const update = (index: number, patch: Partial<ScriptLineDraft>): void => {
     // Typing in one field of one line merges into a single history entry.
@@ -185,7 +191,7 @@ export function ScriptEditor(): React.JSX.Element {
     dropIndex !== dragIndex + 1
 
   return (
-    <main className="editor">
+    <main className="editor" data-tour="script-editor">
       {searchOpen && <SearchPanel />}
       <div className="editor-head">
         <h2>{chapter.title}</h2>

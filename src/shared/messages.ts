@@ -541,7 +541,38 @@ const zh = {
   'shortcut.conflict': '与以下快捷键冲突：{names}',
   'shortcut.record': '更改「{name}」的快捷键',
   'shortcut.pressKeys': '请按下新的快捷键…',
-  'shortcut.hint': '点击快捷键后按下新的组合键，Esc 取消。'
+  'shortcut.hint': '点击快捷键后按下新的组合键，Esc 取消。',
+
+  'welcome.title': '欢迎使用 Koyomira',
+  'welcome.tagline': '为你的视觉小说创作一个故事。',
+  'welcome.tour': '了解 Koyomira',
+  'welcome.skip': '跳过',
+
+  'help.open': '帮助',
+  'tour.replay': '新手教程',
+  'tour.progress': '{n} / {total}',
+  'tour.back': '上一步',
+  'tour.next': '下一步',
+  'tour.finish': '完成教程',
+  'tour.skip': '跳过教程',
+  'tour.project.title': '工程',
+  'tour.project.description': '在这里新建、切换、导入和导出工程。',
+  'tour.firstProject.title': '创建你的第一个工程',
+  'tour.firstProject.description': '点击「新建工程」或「导入工程」，创建后会继续介绍工作区。',
+  'tour.tree.title': '目录',
+  'tour.tree.description':
+    '剧本按章和场景组织。点击右上角的按钮添加章或场景，点击场景即可开始写作。',
+  'tour.script.title': '剧本编辑器',
+  'tour.script.description': '打开场景后，在这里编写台词、演出、选项、跳转和变量。修改会自动保存。',
+  'tour.outline.title': '大纲',
+  'tour.outline.description':
+    '用图文、Markdown、思维导图或卡片板规划故事结构。左侧的「大纲」按钮随时可以回到这里。',
+  'tour.characters.title': '角色卡',
+  'tour.characters.description': '为每位角色建立姓名、代表色和简介，写台词时可以直接选择。',
+  'tour.variables.title': '变量',
+  'tour.variables.description': '用开关和数值记录好感度、flag 等剧情状态，供选项和跳转的条件使用。',
+  'tour.snapshots.title': '历史快照',
+  'tour.snapshots.description': '为当前场景保存快照，随时可以回滚到之前的版本。'
 }
 
 export type MessageKey = keyof typeof zh
@@ -1098,7 +1129,43 @@ const en: Messages = {
   'shortcut.conflict': 'Conflicts with: {names}',
   'shortcut.record': 'Change shortcut for "{name}"',
   'shortcut.pressKeys': 'Press the new shortcut…',
-  'shortcut.hint': 'Click a shortcut, then press the new key combination. Esc cancels.'
+  'shortcut.hint': 'Click a shortcut, then press the new key combination. Esc cancels.',
+
+  'welcome.title': 'Welcome to Koyomira',
+  'welcome.tagline': 'Write a story for your visual novel.',
+  'welcome.tour': 'Get to know Koyomira',
+  'welcome.skip': 'Skip',
+
+  'help.open': 'Help',
+  'tour.replay': 'Beginner tour',
+  'tour.progress': '{n} / {total}',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.finish': 'Finish tour',
+  'tour.skip': 'Skip tour',
+  'tour.project.title': 'Projects',
+  'tour.project.description': 'Create, switch between, import and export projects here.',
+  'tour.firstProject.title': 'Create your first project',
+  'tour.firstProject.description':
+    'Click "New project" or "Import project". The tour continues once a project exists.',
+  'tour.tree.title': 'Contents',
+  'tour.tree.description':
+    'The script is organized into chapters and scenes. Use the buttons in the top right to add them, then click a scene to start writing.',
+  'tour.script.title': 'Script editor',
+  'tour.script.description':
+    'With a scene open, write lines, stage directions, choices, jumps and variable changes here. Changes save automatically.',
+  'tour.outline.title': 'Outline',
+  'tour.outline.description':
+    'Plan the story in a document, Markdown, a mind map or a board. The "Outline" button in the sidebar brings you back here.',
+  'tour.characters.title': 'Characters',
+  'tour.characters.description':
+    'Give each character a name, a color and a profile, then pick them while writing lines.',
+  'tour.variables.title': 'Variables',
+  'tour.variables.description':
+    'Track flags and numbers such as affection, and use them in the conditions of choices and jumps.',
+  'tour.snapshots.title': 'Snapshots',
+  'tour.snapshots.description':
+    'Save a snapshot of the current scene and restore an earlier version at any time.'
 }
 
 const ja: Messages = {
@@ -1649,7 +1716,42 @@ const ja: Messages = {
   'shortcut.conflict': '次のショートカットと重複：{names}',
   'shortcut.record': '「{name}」のショートカットを変更',
   'shortcut.pressKeys': '新しいキーを押してください…',
-  'shortcut.hint': 'ショートカットをクリックしてから新しい組み合わせを押します。Esc でキャンセル。'
+  'shortcut.hint': 'ショートカットをクリックしてから新しい組み合わせを押します。Esc でキャンセル。',
+
+  'welcome.title': 'Koyomira へようこそ',
+  'welcome.tagline': 'ビジュアルノベルのための物語を書きましょう。',
+  'welcome.tour': 'Koyomira を知る',
+  'welcome.skip': 'スキップ',
+
+  'help.open': 'ヘルプ',
+  'tour.replay': '初めてのツアー',
+  'tour.progress': '{n} / {total}',
+  'tour.back': '戻る',
+  'tour.next': '次へ',
+  'tour.finish': 'ツアーを終える',
+  'tour.skip': 'ツアーをスキップ',
+  'tour.project.title': 'プロジェクト',
+  'tour.project.description':
+    'ここでプロジェクトの新規作成、切り替え、読み込み、書き出しを行います。',
+  'tour.firstProject.title': '最初のプロジェクトを作成する',
+  'tour.firstProject.description':
+    '「新規プロジェクト」または「プロジェクトを読み込む」をクリックすると、作成後に画面の紹介を続けます。',
+  'tour.tree.title': '目次',
+  'tour.tree.description':
+    '台本は章とシーンで構成されます。右上のボタンで追加し、シーンをクリックすると執筆を始められます。',
+  'tour.script.title': '台本エディター',
+  'tour.script.description':
+    'シーンを開くと、ここに台詞、演出、選択肢、ジャンプ、変数を書けます。変更は自動で保存されます。',
+  'tour.outline.title': 'プロット',
+  'tour.outline.description':
+    'ドキュメント、Markdown、マインドマップ、ボードで物語の構成を計画します。左側の「プロット」ボタンからいつでも戻ってこられます。',
+  'tour.characters.title': 'キャラクター',
+  'tour.characters.description': '名前、代表色、紹介を設定しておくと、台詞を書くときに選べます。',
+  'tour.variables.title': '変数',
+  'tour.variables.description': '好感度やフラグを記録し、選択肢やジャンプの条件に使います。',
+  'tour.snapshots.title': 'スナップショット',
+  'tour.snapshots.description':
+    '現在のシーンのスナップショットを保存し、いつでも以前の版へ復元できます。'
 }
 
 export const MESSAGES: Record<Language, Messages> = { 'zh-CN': zh, en, ja }

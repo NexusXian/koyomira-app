@@ -49,7 +49,7 @@ export function OutlinePage({ onClose }: { onClose(): void }): React.JSX.Element
   }
 
   return (
-    <main className="editor outline-page">
+    <main className="editor outline-page" data-tour="outline-page">
       <div className="editor-head">
         <h2>
           {t('outline.title')}

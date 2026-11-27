@@ -30,7 +30,7 @@ import type {
   VariableInput,
   WritingGoals
 } from './types'
-import type { AppSettings } from './settings'
+import type { AppSettings, SettingsPatch } from './settings'
 
 export const IPC = {
   projectList: 'project:list',
@@ -183,7 +183,7 @@ export interface KoyomiraApi {
   }
   settings: {
     get(): Promise<AppSettings>
-    update(patch: Partial<AppSettings>): Promise<AppSettings>
+    update(patch: SettingsPatch): Promise<AppSettings>
   }
   app: {
     /** Handler resolves true when the window may close. Returns an unsubscribe function. */
