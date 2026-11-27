@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
+  BookMarked,
   Clapperboard,
   CornerUpRight,
   Ellipsis,
@@ -22,7 +23,9 @@ import type { Annotation, ID, ScriptLineDraft, ScriptLineType } from '../../../s
 import { countWords } from '../../../shared/wordCount'
 import type { MessageKey } from '../../../shared/messages'
 import { useAnnotations } from '../stores/annotations'
+import { useCaret } from '../stores/caret'
 import { useHistory } from '../stores/history'
+import { useSnippets } from '../stores/snippets'
 import { useLayout } from '../stores/layout'
 import { askText } from '../stores/prompt'
 import { useSettings, useT } from '../stores/settings'
@@ -36,6 +39,7 @@ import { MenuButton } from './Menu'
 import { SceneMarkers } from './SceneMarkers'
 import { SceneNotes } from './SceneNotes'
 import { SearchPanel } from './SearchPanel'
+import { SnippetDialog } from './SnippetDialog'
 import { SpeakerPicker } from './SpeakerPicker'
 
 const STATUS_KEY: Record<SaveStatus, MessageKey> = {
@@ -148,9 +152,51 @@ export function ScriptEditor(): React.JSX.Element {
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   // Insertion point while dragging: the dragged line goes before lines[dropIndex].
   const [dropIndex, setDropIndex] = useState<number | null>(null)
+  const [captureFor, setCaptureFor] = useState<ID | null>(null)
+  const [picked, setPicked] = useState<ID[]>([])
+  const [snippetLines, setSnippetLines] = useState<ScriptLineDraft[] | null>(null)
+  const createSnippet = useSnippets((s) => s.create)
+  const editorRef = useRef<HTMLElement>(null)
 
   useLineShortcuts()
   useLineFocus(focusLine, focusSeq)
+
+  const chapterId = chapter?.id ?? null
+  const capture = chapterId !== null && captureFor === chapterId
+
+  const rememberCaret = (lineId: ID, offset: number): void => {
+    if (!chapterId) return
+    useCaret.getState().save(chapterId, {
+      lineId,
+      offset,
+      scroll: editorRef.current?.scrollTop ?? 0
+    })
+  }
+  const rememberScroll = (): void => {
+    if (!chapterId) return
+    useCaret.getState().save(chapterId, { scroll: editorRef.current?.scrollTop ?? 0 })
+  }
+
+  // Bring back the scene's scroll position and caret when its tab becomes active.
+  useEffect(() => {
+    const el = editorRef.current
+    if (!chapterId || !el || focusLine) return
+    const caret = useCaret.getState().get(chapterId)
+    if (!caret) return
+    const frame = requestAnimationFrame(() => {
+      el.scrollTop = caret.scroll
+      if (!caret.lineId) return
+      const row = el.querySelector<HTMLElement>(`[data-line-id="${caret.lineId}"]`)
+      const field = row?.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input')
+      if (!field) return
+      field.focus({ preventScroll: true })
+      if (field instanceof HTMLTextAreaElement) {
+        const at = Math.min(caret.offset, field.value.length)
+        field.setSelectionRange(at, at)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [chapterId, focusLine])
 
   // Only this scene's lines are loaded, so scene reachability is left to the flow chart.
   const flow = useMemo(
@@ -165,7 +211,6 @@ export function ScriptEditor(): React.JSX.Element {
     return map
   }, [flow])
   // Notes of the open scene: how many sit on each line, and which have lost their line.
-  const chapterId = chapter?.id ?? null
   const { noteCounts, lostNotes } = useMemo(() => {
     const lineIds = new Set(lines.map((l) => l.id))
     const noteCounts = new Map<ID, { total: number; open: number }>()
@@ -217,7 +262,7 @@ export function ScriptEditor(): React.JSX.Element {
     dropIndex !== dragIndex + 1
 
   return (
-    <main className="editor" data-tour="script-editor">
+    <main className="editor" data-tour="script-editor" ref={editorRef} onScroll={rememberScroll}>
       {searchOpen && <SearchPanel />}
       <div className="editor-head">
         <h2>{chapter.title}</h2>
@@ -252,6 +297,18 @@ export function ScriptEditor(): React.JSX.Element {
           >
             <Search />
           </button>
+          <button
+            className="icon-btn"
+            aria-pressed={capture}
+            onClick={() => {
+              setCaptureFor((value) => (value === chapterId ? null : chapterId))
+              setPicked([])
+            }}
+            title={t('snippet.pickLines')}
+            aria-label={t('snippet.pickLines')}
+          >
+            <BookMarked />
+          </button>
         </span>
         <button className="ghost" onClick={() => void flush()} disabled={saveStatus === 'saved'}>
           <Save />
@@ -259,6 +316,29 @@ export function ScriptEditor(): React.JSX.Element {
         </button>
       </div>
       <SceneNotes key={chapter.id} chapter={chapter} words={countWords(lines)} />
+
+      {capture && (
+        <div className="snippet-capture">
+          <BookMarked />
+          <span>{t('snippet.selectedLines', { n: picked.length })}</span>
+          <button
+            className="primary"
+            disabled={picked.length === 0}
+            onClick={() => setSnippetLines(lines.filter((line) => picked.includes(line.id)))}
+          >
+            {t('snippet.saveSelected')}
+          </button>
+          <button
+            className="ghost"
+            onClick={() => {
+              setCaptureFor(null)
+              setPicked([])
+            }}
+          >
+            {t('common.cancel')}
+          </button>
+        </div>
+      )}
 
       {lostNotes.length > 0 && (
         <div className="scene-end lost-notes">
@@ -345,6 +425,21 @@ export function ScriptEditor(): React.JSX.Element {
               >
                 <GripVertical />
               </button>
+              {capture && (
+                <input
+                  type="checkbox"
+                  className="line-pick"
+                  checked={picked.includes(line.id)}
+                  aria-label={t('snippet.pickLine')}
+                  onChange={() =>
+                    setPicked((current) =>
+                      current.includes(line.id)
+                        ? current.filter((id) => id !== line.id)
+                        : [...current, line.id]
+                    )
+                  }
+                />
+              )}
               {line.type === 'dialogue' ? (
                 <SpeakerPicker
                   characters={characters}
@@ -381,6 +476,11 @@ export function ScriptEditor(): React.JSX.Element {
                           : 'line.dialoguePlaceholder'
                   )}
                   onChange={(e) => update(i, { content: e.target.value })}
+                  onFocus={() => useCaret.getState().setActiveLine(line.id)}
+                  onClick={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
+                  onKeyUp={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
+                  onSelect={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
+                  onBlur={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
                 />
               )}
               {issues && (
@@ -502,6 +602,21 @@ export function ScriptEditor(): React.JSX.Element {
           }
           onOpen={(id) => void openChapter(id)}
           onAddNext={() => void addNextScene()}
+        />
+      )}
+      {snippetLines && (
+        <SnippetDialog
+          title={t('snippet.saveSelected')}
+          count={snippetLines.length}
+          onClose={() => setSnippetLines(null)}
+          onSave={async (input) => {
+            const ok = await createSnippet({ ...input, lines: snippetLines })
+            if (ok) {
+              setSnippetLines(null)
+              setCaptureFor(null)
+              setPicked([])
+            }
+          }}
         />
       )}
     </main>

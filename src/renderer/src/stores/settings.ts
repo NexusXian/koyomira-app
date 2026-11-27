@@ -18,6 +18,8 @@ function applyToDocument(settings: AppSettings): void {
   root.lang = settings.language
   root.style.setProperty('--editor-font-size', `${settings.editorFontSize}px`)
   root.style.setProperty('--editor-font-family', editorFontStack(settings.editorFont))
+  root.style.setProperty('--editor-line-height', String(settings.editorLineHeight))
+  root.style.setProperty('--focus-width', `${settings.focusWidth}px`)
   root.style.setProperty('--ui-scale', String(settings.uiScale))
 }
 

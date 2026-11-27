@@ -260,5 +260,18 @@ export const migrations: string[] = [
   ALTER TABLE script_lines ADD COLUMN narration INTEGER NOT NULL DEFAULT 0;
   -- Before narration was separate from "no speaker", a speakerless dialogue line was narration.
   UPDATE script_lines SET narration = 1 WHERE type = 'dialogue' AND character_id IS NULL;
+  `,
+  `
+  CREATE TABLE snippets (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    lines_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_snippets_project ON snippets(project_id, category, name);
   `
 ]

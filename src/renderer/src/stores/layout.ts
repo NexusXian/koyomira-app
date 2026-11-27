@@ -3,9 +3,15 @@ import { create } from 'zustand'
 import type { ID } from '../../../shared/types'
 
 export type Side = 'left' | 'right'
-export type PanelKey = 'annotations' | 'characters' | 'variables' | 'snapshots'
+export type PanelKey = 'annotations' | 'characters' | 'variables' | 'snapshots' | 'snippets'
 
-const PANEL_KEYS: readonly PanelKey[] = ['annotations', 'characters', 'variables', 'snapshots']
+const PANEL_KEYS: readonly PanelKey[] = [
+  'annotations',
+  'characters',
+  'variables',
+  'snapshots',
+  'snippets'
+]
 
 export const WIDTH_LIMITS: Record<Side, { min: number; max: number; initial: number }> = {
   left: { min: 200, max: 480, initial: 270 },
@@ -24,12 +30,16 @@ interface LayoutState {
   folded: ID[]
   /** Right-panel sections that are expanded; the rest show only their heading. */
   expanded: Record<PanelKey, boolean>
+  /** Hides the sidebars and toolbar, keeping only the script. Not persisted. */
+  focusMode: boolean
   setWidth(side: Side, width: number, max?: number): void
   resetWidth(side: Side): void
   toggleCollapsed(side: Side): void
   toggleFolded(id: ID): void
   toggleSection(id: PanelKey): void
   expandSection(id: PanelKey): void
+  toggleFocusMode(): void
+  setFocusMode(on: boolean): void
 }
 
 function clamp(side: Side, width: number, cap = Infinity): number {
@@ -44,7 +54,8 @@ function load(): Pick<LayoutState, 'widths' | 'collapsed' | 'folded' | 'expanded
     annotations: true,
     characters: true,
     variables: true,
-    snapshots: true
+    snapshots: true,
+    snippets: true
   }
   let folded: ID[] = []
   try {
@@ -80,6 +91,7 @@ export const useLayout = create<LayoutState>((set, get) => {
   }
   return {
     ...load(),
+    focusMode: false,
     setWidth: (side, width, max) => {
       set((s) => ({ widths: { ...s.widths, [side]: clamp(side, width, max) } }))
       persist()
@@ -106,7 +118,9 @@ export const useLayout = create<LayoutState>((set, get) => {
       if (get().expanded[id]) return
       set((s) => ({ expanded: { ...s.expanded, [id]: true } }))
       persist()
-    }
+    },
+    toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
+    setFocusMode: (on) => set({ focusMode: on })
   }
 })
 

@@ -24,7 +24,10 @@ import type {
   ScriptLineDraft,
   SearchResult,
   SearchInput,
+  SnapshotDetail,
   SnapshotMeta,
+  Snippet,
+  SnippetInput,
   StatsOverview,
   Term,
   TermInput,
@@ -61,6 +64,7 @@ export const IPC = {
   lineSave: 'line:save',
   snapshotList: 'snapshot:list',
   snapshotCreate: 'snapshot:create',
+  snapshotGet: 'snapshot:get',
   snapshotRestore: 'snapshot:restore',
   snapshotRemove: 'snapshot:remove',
   searchSearch: 'search:search',
@@ -80,6 +84,12 @@ export const IPC = {
   annotationCreate: 'annotation:create',
   annotationUpdate: 'annotation:update',
   annotationRemove: 'annotation:remove',
+  snippetList: 'snippet:list',
+  snippetCreate: 'snippet:create',
+  snippetUpdate: 'snippet:update',
+  snippetRemove: 'snippet:remove',
+  snippetImport: 'snippet:import',
+  snippetExport: 'snippet:export',
   statsOverview: 'stats:overview',
   statsDaily: 'stats:daily',
   statsGoals: 'stats:set-goals',
@@ -89,7 +99,8 @@ export const IPC = {
   fontsList: 'fonts:list',
   flushRequest: 'app:flush-request',
   flushResult: 'app:flush-result',
-  menuCommand: 'app:menu-command'
+  menuCommand: 'app:menu-command',
+  toggleFullScreen: 'app:toggle-full-screen'
 } as const
 
 export type MenuCommand =
@@ -103,6 +114,8 @@ export type MenuCommand =
   | 'undo'
   | 'redo'
   | 'find'
+  | 'focusMode'
+  | 'commandPalette'
 
 export interface RestoreResult {
   chapter: Chapter
@@ -152,6 +165,7 @@ export interface KoyomiraApi {
   }
   snapshots: {
     list(chapterId: ID): Promise<SnapshotMeta[]>
+    get(snapshotId: ID): Promise<SnapshotDetail>
     create(chapterId: ID): Promise<SnapshotMeta>
     restore(snapshotId: ID): Promise<RestoreResult>
     remove(snapshotId: ID): Promise<void>
@@ -185,6 +199,16 @@ export interface KoyomiraApi {
     update(id: ID, input: AnnotationInput): Promise<Annotation>
     remove(id: ID): Promise<void>
   }
+  snippets: {
+    list(projectId: ID): Promise<Snippet[]>
+    create(projectId: ID, input: SnippetInput): Promise<Snippet>
+    update(id: ID, input: SnippetInput): Promise<Snippet>
+    remove(id: ID): Promise<void>
+    /** Opens a file dialog; resolves null if the user cancels. */
+    importFromFile(projectId: ID): Promise<Snippet[] | null>
+    /** Opens a save dialog; resolves false if the user cancels. */
+    exportToFile(projectId: ID): Promise<boolean>
+  }
   stats: {
     overview(projectId: ID): Promise<StatsOverview>
     /** The last `days` days, oldest first, including days without writing. */
@@ -208,5 +232,7 @@ export interface KoyomiraApi {
     onFlushRequest(handler: () => Promise<boolean>): () => void
     /** Application menu clicks. Returns an unsubscribe function. */
     onMenuCommand(handler: (command: MenuCommand) => void): () => void
+    /** Toggles the native window full screen. */
+    toggleFullScreen(): Promise<boolean>
   }
 }

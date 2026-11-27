@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import MindElixir, { type MindElixirData, type NodeObj } from 'mind-elixir'
-import { en, ja, zh_CN } from 'mind-elixir/i18n'
+import { en, ja, ru, zh_CN } from 'mind-elixir/i18n'
 import 'mind-elixir/style.css'
 import type { Language } from '../../../shared/settings'
 import { useSettings, useT } from '../stores/settings'
@@ -21,7 +21,7 @@ interface Props {
   onChange(markdown: string): void
 }
 
-const LOCALES: Record<Language, typeof en> = { 'zh-CN': zh_CN, en, ja }
+const LOCALES: Record<Language, typeof en> = { 'zh-CN': zh_CN, en, ja, ru }
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 function themeFor(dark: boolean): typeof MindElixir.THEME {

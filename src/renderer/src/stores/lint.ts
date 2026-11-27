@@ -2,12 +2,20 @@ import { create } from 'zustand'
 import type { ID, ScriptIssue, ScriptLineDraft } from '../../../shared/types'
 import { t } from './settings'
 import { useWorkspace } from './workspace'
-import { issueKey, runScriptChecks } from '../utils/lint'
+import {
+  buildContinuityReport,
+  issueKey,
+  runScriptChecks,
+  type ContinuityReport,
+  type ScriptCheckContext
+} from '../utils/lint'
 
 const STORAGE_PREFIX = 'koyomira.lint.ignored.'
 
 interface LintState {
   issues: ScriptIssue[]
+  /** Character appearance record and scene-time coverage for the current project. */
+  report: ContinuityReport | null
   /** True once a check has run for the current project. */
   checked: boolean
   running: boolean
@@ -34,6 +42,7 @@ export const useLint = create<LintState>((set, get) => {
   let seq = 0
   return {
     issues: [],
+    report: null,
     checked: false,
     running: false,
     error: null,
@@ -47,9 +56,10 @@ export const useLint = create<LintState>((set, get) => {
       try {
         const ws = useWorkspace.getState()
         await ws.flush()
-        const [saved, terms] = await Promise.all([
+        const [saved, terms, threads] = await Promise.all([
           window.api.lines.listProject(projectId),
-          window.api.terms.list(projectId)
+          window.api.terms.list(projectId),
+          window.api.threads.list(projectId)
         ])
         if (mine !== seq) return
         const wsNow = useWorkspace.getState()
@@ -59,16 +69,24 @@ export const useLint = create<LintState>((set, get) => {
         }
         // The open scene may have edits that are not saved yet.
         if (wsNow.activeChapterId) byChapter.set(wsNow.activeChapterId, wsNow.lines)
-        const ignored = new Set(loadIgnored(projectId))
-        const issues = runScriptChecks({
+        const context: ScriptCheckContext = {
           chapters: wsNow.chapters,
           linesByChapter: byChapter,
           characters: wsNow.characters,
           variables: wsNow.variables,
           terms,
+          threads,
           t
-        }).filter((issue) => !ignored.has(issueKey(issue)))
-        set({ issues, ignored: [...ignored], checked: true, running: false })
+        }
+        const ignored = new Set(loadIgnored(projectId))
+        const issues = runScriptChecks(context).filter((issue) => !ignored.has(issueKey(issue)))
+        set({
+          issues,
+          report: buildContinuityReport(context),
+          ignored: [...ignored],
+          checked: true,
+          running: false
+        })
       } catch (err) {
         if (mine !== seq) return
         set({

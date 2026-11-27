@@ -1,6 +1,7 @@
 import {
   ALargeSmall,
   Languages,
+  Maximize2,
   Minus,
   Monitor,
   Moon,
@@ -15,6 +16,8 @@ import { LANGUAGE_NAMES } from '../../../shared/messages'
 import {
   DEFAULT_SETTINGS,
   EDITOR_FONT_SIZE,
+  EDITOR_LINE_HEIGHT,
+  FOCUS_WIDTH,
   LANGUAGES,
   THEMES,
   UI_SCALES,
@@ -31,7 +34,7 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
   const t = useT()
   const settings = useSettings((s) => s.settings)
   const update = useSettings((s) => s.update)
-  const { uiScale, editorFontSize, editorFont } = settings
+  const { uiScale, editorFontSize, editorFont, editorLineHeight, focusWidth } = settings
 
   return (
     <main className="editor settings-page">
@@ -171,6 +174,68 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
               className="icon-btn"
               disabled={editorFontSize === DEFAULT_SETTINGS.editorFontSize}
               onClick={() => void update({ editorFontSize: DEFAULT_SETTINGS.editorFontSize })}
+              title={t('settings.reset')}
+              aria-label={t('settings.reset')}
+            >
+              <RotateCcw />
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <span className="settings-text">
+            <span className="settings-label">
+              <ALargeSmall />
+              {t('settings.lineHeight')}
+            </span>
+            <span className="settings-hint">{t('settings.lineHeightHint')}</span>
+          </span>
+          <div className="stepper">
+            <input
+              type="range"
+              min={EDITOR_LINE_HEIGHT.min}
+              max={EDITOR_LINE_HEIGHT.max}
+              step={EDITOR_LINE_HEIGHT.step}
+              value={editorLineHeight}
+              aria-label={t('settings.lineHeight')}
+              onChange={(e) => void update({ editorLineHeight: Number(e.target.value) })}
+            />
+            <span className="stepper-value">{editorLineHeight.toFixed(1)}</span>
+            <button
+              className="icon-btn"
+              disabled={editorLineHeight === DEFAULT_SETTINGS.editorLineHeight}
+              onClick={() => void update({ editorLineHeight: DEFAULT_SETTINGS.editorLineHeight })}
+              title={t('settings.reset')}
+              aria-label={t('settings.reset')}
+            >
+              <RotateCcw />
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-row">
+          <span className="settings-text">
+            <span className="settings-label">
+              <Maximize2 />
+              {t('settings.focusWidth')}
+            </span>
+            <span className="settings-hint">{t('settings.focusWidthHint')}</span>
+          </span>
+          <div className="stepper">
+            <input
+              type="range"
+              min={FOCUS_WIDTH.min}
+              max={FOCUS_WIDTH.max}
+              step={FOCUS_WIDTH.step}
+              value={focusWidth}
+              aria-label={t('settings.focusWidth')}
+              onChange={(e) => void update({ focusWidth: Number(e.target.value) })}
+            />
+            <span className="stepper-value">{focusWidth}px</span>
+            <button
+              className="icon-btn"
+              disabled={focusWidth === DEFAULT_SETTINGS.focusWidth}
+              onClick={() => void update({ focusWidth: DEFAULT_SETTINGS.focusWidth })}
               title={t('settings.reset')}
               aria-label={t('settings.reset')}
             >

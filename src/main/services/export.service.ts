@@ -69,7 +69,9 @@ export function serializeExport(
       return serializeMarkdown(doc, options, labels)
     case 'html':
       return serializeHtml(doc, options, labels)
-    default:
+    case 'json':
       return serializeJson(doc, exportedAt)
+    default:
+      throw new Error(`Binary export format ${options.format} is written by scriptExport`)
   }
 }

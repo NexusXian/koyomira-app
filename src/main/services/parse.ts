@@ -22,6 +22,7 @@ import {
   type ScriptLineDraft,
   type ScriptLineType,
   type SearchInput,
+  type SnippetInput,
   type TermInput,
   type VariableInput,
   type VariableType,
@@ -273,6 +274,17 @@ export function parseAnnotation(value: unknown): AnnotationInput {
     lineId: nullableStr(o.lineId, 'lineId', 64),
     quote: optStr(o.quote, 'quote', 500) ?? '',
     linkChapterId: nullableStr(o.linkChapterId, 'linkChapterId', 64)
+  }
+}
+
+export function parseSnippet(value: unknown): SnippetInput {
+  const o = obj(value, 'snippet')
+  const lines = arr(o.lines, 'lines', 500).map(parseDraft)
+  if (!lines.length) throw new Error('Invalid snippet: needs at least one line')
+  return {
+    name: title(o.name, 'name'),
+    category: optStr(o.category, 'category', 50)?.trim() ?? '',
+    lines
   }
 }
 

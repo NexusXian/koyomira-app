@@ -58,7 +58,7 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
           {(['chapter', 'scene'] as const).map((k) => (
             <button
               key={k}
-              className="icon-btn"
+              className="icon-btn add-chip"
               onClick={() => void add(k, null)}
               title={t('tree.new', { kind: t(`kind.${k}`) })}
             >

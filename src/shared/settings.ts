@@ -1,5 +1,5 @@
 export type ThemeSetting = 'system' | 'light' | 'dark'
-export type Language = 'zh-CN' | 'en' | 'ja'
+export type Language = 'zh-CN' | 'en' | 'ja' | 'ru'
 export type EditorFont = 'system' | 'serif' | 'kai' | 'mono'
 
 /** Font stacks rather than names: the first family installed on the system wins. */
@@ -76,6 +76,10 @@ export interface AppSettings {
   editorFontSize: number
   /** Typeface for script lines and the outline: a preset id or an installed family name. */
   editorFont: string
+  /** Line height multiplier for script lines. */
+  editorLineHeight: number
+  /** Editor column width in px while focus mode is on. */
+  focusWidth: number
   shortcuts: Record<ShortcutCommand, string>
   onboarding: OnboardingSettings
 }
@@ -86,10 +90,12 @@ export type SettingsPatch = Partial<Omit<AppSettings, 'onboarding'>> & {
 }
 
 export const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
-export const LANGUAGES: readonly Language[] = ['zh-CN', 'en', 'ja']
+export const LANGUAGES: readonly Language[] = ['zh-CN', 'en', 'ja', 'ru']
 
 export const UI_SCALES: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 export const EDITOR_FONT_SIZE = { min: 12, max: 28, initial: 15 }
+export const EDITOR_LINE_HEIGHT = { min: 1.2, max: 2.4, step: 0.1, initial: 1.7 }
+export const FOCUS_WIDTH = { min: 480, max: 1200, step: 20, initial: 760 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
@@ -97,6 +103,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   uiScale: 1,
   editorFontSize: EDITOR_FONT_SIZE.initial,
   editorFont: 'system',
+  editorLineHeight: EDITOR_LINE_HEIGHT.initial,
+  focusWidth: FOCUS_WIDTH.initial,
   shortcuts: { ...DEFAULT_SHORTCUTS },
   onboarding: { ...DEFAULT_ONBOARDING }
 }

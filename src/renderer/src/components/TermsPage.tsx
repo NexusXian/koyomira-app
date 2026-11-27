@@ -89,7 +89,15 @@ export function TermsPage({
     setDeviations({
       projectId: active,
       issues: SCRIPT_RULES.filter((r) => TERM_RULES.includes(r.id)).flatMap((r) =>
-        r.check({ chapters, linesByChapter: byChapter, characters, variables, terms, t })
+        r.check({
+          chapters,
+          linesByChapter: byChapter,
+          characters,
+          variables,
+          terms,
+          threads: [],
+          t
+        })
       )
     })
   }

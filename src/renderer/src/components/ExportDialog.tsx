@@ -11,7 +11,9 @@ const FORMAT_KEY: Record<ExportFormat, MessageKey> = {
   txt: 'export.format.txt',
   markdown: 'export.format.markdown',
   html: 'export.format.html',
-  json: 'export.format.json'
+  json: 'export.format.json',
+  pdf: 'export.format.pdf',
+  docx: 'export.format.docx'
 }
 
 const OPTION_KEY = {
@@ -79,7 +81,7 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
         <label className="modal-title">{t('export.title')}</label>
-        <div className="segmented" role="radiogroup" aria-label={t('export.format')}>
+        <div className="segmented export-formats" role="radiogroup" aria-label={t('export.format')}>
           {EXPORT_FORMATS.map((f) => (
             <button
               key={f}

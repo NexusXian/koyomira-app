@@ -36,7 +36,7 @@ export function LintPage({
 }): React.JSX.Element {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
-  const { issues, checked, running, error, ignored, run, ignore, unignore, clearIgnored } =
+  const { issues, report, checked, running, error, ignored, run, ignore, unignore, clearIgnored } =
     useLint()
   const chapters = useWorkspace((s) => s.chapters)
   const openChapter = useWorkspace((s) => s.openChapter)
@@ -46,6 +46,7 @@ export function LintPage({
   })
   const [showRules, setShowRules] = useState(false)
   const [showIgnored, setShowIgnored] = useState(false)
+  const [showReport, setShowReport] = useState(false)
 
   // Messages follow the interface language, so a language change runs the checks again.
   useEffect(() => {
@@ -92,6 +93,14 @@ export function LintPage({
         <button className="ghost" onClick={() => setShowRules((v) => !v)} aria-expanded={showRules}>
           {showRules ? <ChevronDown /> : <ChevronRight />}
           {t('lint.rules')}
+        </button>
+        <button
+          className="ghost"
+          onClick={() => setShowReport((v) => !v)}
+          aria-expanded={showReport}
+        >
+          {showReport ? <ChevronDown /> : <ChevronRight />}
+          {t('continuity.title')}
         </button>
         {ignored.length > 0 && (
           <button
@@ -144,6 +153,31 @@ export function LintPage({
             </button>
           </li>
         </ul>
+      )}
+      {showReport && report && (
+        <section className="continuity-report">
+          <p className="muted">
+            {t('continuity.scenesWithoutTime', { n: report.scenesWithoutTime })}
+          </p>
+          <ul className="continuity-list">
+            {report.characters.map((character) => (
+              <li key={character.characterId}>
+                <strong>{character.name}</strong>
+                <span>
+                  {character.scenes > 0
+                    ? t('continuity.range', {
+                        first: character.firstScene,
+                        last: character.lastScene
+                      })
+                    : t('continuity.never')}
+                </span>
+                <span className="muted-inline">
+                  {t('continuity.counts', { scenes: character.scenes, lines: character.lines })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <div className="lint-body">
         {checked && !running && !error && issues.length === 0 && (

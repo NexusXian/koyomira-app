@@ -3,6 +3,7 @@ import type {
   Character,
   ID,
   IssueSeverity,
+  PlotThread,
   ScriptIssue,
   ScriptLineDraft,
   Term,
@@ -34,7 +35,11 @@ export const RULE_IDS = [
   'termCase',
   'unreachableLines',
   'unreachableScene',
-  'endingBranch'
+  'endingBranch',
+  'storyTimeBackwards',
+  'threadOverdue',
+  'threadUnresolved',
+  'threadOrder'
 ] as const
 
 export type RuleId = (typeof RULE_IDS)[number]
@@ -60,7 +65,11 @@ export const RULE_SEVERITY: Record<RuleId, IssueSeverity> = {
   termCase: 'warning',
   unreachableLines: 'warning',
   unreachableScene: 'warning',
-  endingBranch: 'warning'
+  endingBranch: 'warning',
+  storyTimeBackwards: 'warning',
+  threadOverdue: 'warning',
+  threadUnresolved: 'warning',
+  threadOrder: 'warning'
 }
 
 export const RULE_NAME: Record<RuleId, MessageKey> = {
@@ -84,7 +93,11 @@ export const RULE_NAME: Record<RuleId, MessageKey> = {
   termCase: 'lint.rule.termCase',
   unreachableLines: 'lint.rule.unreachableLines',
   unreachableScene: 'lint.rule.unreachableScene',
-  endingBranch: 'lint.rule.endingBranch'
+  endingBranch: 'lint.rule.endingBranch',
+  storyTimeBackwards: 'lint.rule.storyTimeBackwards',
+  threadOverdue: 'lint.rule.threadOverdue',
+  threadUnresolved: 'lint.rule.threadUnresolved',
+  threadOrder: 'lint.rule.threadOrder'
 }
 
 export const RULE_DESCRIPTION: Record<RuleId, MessageKey> = {
@@ -108,7 +121,11 @@ export const RULE_DESCRIPTION: Record<RuleId, MessageKey> = {
   termCase: 'lint.ruleDesc.termCase',
   unreachableLines: 'lint.ruleDesc.unreachableLines',
   unreachableScene: 'lint.ruleDesc.unreachableScene',
-  endingBranch: 'lint.ruleDesc.endingBranch'
+  endingBranch: 'lint.ruleDesc.endingBranch',
+  storyTimeBackwards: 'lint.ruleDesc.storyTimeBackwards',
+  threadOverdue: 'lint.ruleDesc.threadOverdue',
+  threadUnresolved: 'lint.ruleDesc.threadUnresolved',
+  threadOrder: 'lint.ruleDesc.threadOrder'
 }
 
 const MESSAGE: Record<RuleId, MessageKey> = {
@@ -133,7 +150,11 @@ const MESSAGE: Record<RuleId, MessageKey> = {
   termCase: 'lint.msg.termCase',
   unreachableLines: 'issue.unreachableLines',
   unreachableScene: 'issue.unreachableScene',
-  endingBranch: 'issue.endingBranch'
+  endingBranch: 'issue.endingBranch',
+  storyTimeBackwards: 'lint.msg.storyTimeBackwards',
+  threadOverdue: 'lint.msg.threadOverdue',
+  threadUnresolved: 'lint.msg.threadUnresolved',
+  threadOrder: 'lint.msg.threadOrder'
 }
 
 const LONG_DIALOGUE = 200
@@ -142,12 +163,78 @@ const DUPLICATE_MIN = 10
 const TODO = /TODO|FIXME|TBD|XXX|待定|待补|未定/i
 const PUNCTUATION_ONLY = /^[\s\p{P}\p{S}]+$/u
 
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9
+}
+
+/** 1-999 from Chinese numerals such as 十二, 二十三 or 一百零五. */
+function chineseNumber(text: string): number | null {
+  if (!text) return null
+  if (text.includes('百')) {
+    const [head, tail = ''] = text.split('百')
+    const hundreds = head ? (CN_DIGITS[head] ?? null) : 1
+    if (hundreds === null) return null
+    const rest = tail.replace(/^零/, '')
+    if (!rest) return hundreds * 100
+    const tens = chineseNumber(rest)
+    return tens === null ? null : hundreds * 100 + tens
+  }
+  if (text.includes('十')) {
+    const [head, tail] = text.split('十')
+    const tens = head ? (CN_DIGITS[head] ?? null) : 1
+    const units = tail ? (CN_DIGITS[tail] ?? null) : 0
+    return tens === null || units === null ? null : tens * 10 + units
+  }
+  return CN_DIGITS[text] ?? null
+}
+
+const PERIODS: Array<{ pattern: RegExp; value: number }> = [
+  { pattern: /凌晨/, value: 0 },
+  { pattern: /清晨|早晨|早上|morning/i, value: 1 },
+  { pattern: /上午/, value: 2 },
+  { pattern: /中午|noon/i, value: 3 },
+  { pattern: /午后|下午|afternoon/i, value: 4 },
+  { pattern: /傍晚|黄昏|evening|dusk/i, value: 5 },
+  { pattern: /晚上|夜晚|night/i, value: 6 },
+  { pattern: /深夜|midnight/i, value: 7 }
+]
+
+/**
+ * A rough ordering key for free-form story times: day number first, then the part of day.
+ * Returns null when the text has neither, so unset times are not compared.
+ */
+export function storyTimeKey(text: string): number | null {
+  const value = text.trim()
+  if (!value) return null
+  let day: number | null = null
+  const arabic = value.match(/(?:第\s*)?(\d+)\s*[天日]|day\s*(\d+)/i)
+  if (arabic) day = Number(arabic[1] ?? arabic[2])
+  else {
+    const chinese = value.match(/第\s*([零一二两三四五六七八九十百]+)\s*[天日]/)
+    if (chinese) day = chineseNumber(chinese[1])
+  }
+  const period = PERIODS.find((p) => p.pattern.test(value))?.value ?? null
+  if (day === null && period === null) return null
+  return (day ?? 0) * 10 + (period ?? 5)
+}
+
 export interface ScriptCheckContext {
   chapters: readonly Chapter[]
   linesByChapter: ReadonlyMap<ID, readonly ScriptLineDraft[]>
   characters: readonly Character[]
   variables: readonly Variable[]
   terms: readonly Term[]
+  threads: readonly PlotThread[]
   t: TFunction
 }
 
@@ -390,8 +477,121 @@ export const SCRIPT_RULES: ScriptRule[] = [
         }
       }
     })
-  )
+  ),
+  rule('storyTimeBackwards', (ctx, add) => {
+    let previous: { scene: Chapter; key: number } | null = null
+    for (const scene of scenesInOrder(ctx.chapters)) {
+      const key = storyTimeKey(scene.storyTime)
+      if (key === null) continue
+      if (previous && key < previous.key) {
+        add({
+          chapterId: scene.id,
+          detail: { before: previous.scene.title, time: scene.storyTime }
+        })
+      }
+      previous = { scene, key }
+    }
+  }),
+  rule('threadOverdue', (ctx, add) => {
+    if (!ctx.threads.length) return
+    const scenes = scenesInOrder(ctx.chapters)
+    const position = new Map(scenes.map((s, i) => [s.id, i]))
+    const last = scenes.length - 1
+    for (const thread of ctx.threads) {
+      if (thread.status === 'resolved' || thread.status === 'abandoned') continue
+      if (!thread.plannedChapterId || thread.resolvedChapterId) continue
+      const at = position.get(thread.plannedChapterId)
+      if (at !== undefined && at < last) {
+        add({ chapterId: thread.plannedChapterId, detail: { name: thread.title } })
+      }
+    }
+  }),
+  rule('threadUnresolved', (ctx, add) => {
+    for (const thread of ctx.threads) {
+      if (thread.status !== 'resolved' || thread.resolvedChapterId) continue
+      add({
+        chapterId: thread.firstChapterId ?? thread.plannedChapterId ?? '',
+        detail: { name: thread.title }
+      })
+    }
+  }),
+  rule('threadOrder', (ctx, add) => {
+    const scenes = scenesInOrder(ctx.chapters)
+    const position = new Map(scenes.map((s, i) => [s.id, i]))
+    for (const thread of ctx.threads) {
+      if (!thread.firstChapterId || !thread.resolvedChapterId) continue
+      const first = position.get(thread.firstChapterId)
+      const resolved = position.get(thread.resolvedChapterId)
+      if (first !== undefined && resolved !== undefined && resolved < first) {
+        add({
+          chapterId: thread.resolvedChapterId,
+          detail: { name: thread.title }
+        })
+      }
+    }
+  })
 ]
+
+export interface CharacterAppearance {
+  characterId: ID
+  name: string
+  firstScene: string
+  lastScene: string
+  /** Number of scenes with at least one line by the character. */
+  scenes: number
+  lines: number
+}
+
+export interface ContinuityReport {
+  characters: CharacterAppearance[]
+  /** Scenes whose story time is empty, so the order check cannot see them. */
+  scenesWithoutTime: number
+}
+
+/** Project-level record of where each character speaks, shown beside the checks. */
+export function buildContinuityReport(ctx: ScriptCheckContext): ContinuityReport {
+  const scenes = scenesInOrder(ctx.chapters)
+  const order = new Map(scenes.map((s, i) => [s.id, i]))
+  const titles = new Map(scenes.map((s) => [s.id, s.title]))
+  const seen = new Map<ID, { first: number; last: number; scenes: Set<ID>; lines: number }>()
+  for (const scene of scenes) {
+    for (const line of ctx.linesByChapter.get(scene.id) ?? []) {
+      if (line.type !== 'dialogue' || !line.characterId) continue
+      const at = order.get(scene.id) ?? 0
+      const entry = seen.get(line.characterId)
+      if (entry) {
+        entry.first = Math.min(entry.first, at)
+        entry.last = Math.max(entry.last, at)
+        entry.scenes.add(scene.id)
+        entry.lines++
+      } else {
+        seen.set(line.characterId, {
+          first: at,
+          last: at,
+          scenes: new Set([scene.id]),
+          lines: 1
+        })
+      }
+    }
+  }
+  const characters = ctx.characters.map((character): CharacterAppearance => {
+    const entry = seen.get(character.id)
+    const firstScene = entry ? (titles.get(scenes[entry.first].id) ?? '') : ''
+    const lastScene = entry ? (titles.get(scenes[entry.last].id) ?? '') : ''
+    return {
+      characterId: character.id,
+      name: character.name,
+      firstScene,
+      lastScene,
+      scenes: entry?.scenes.size ?? 0,
+      lines: entry?.lines ?? 0
+    }
+  })
+  return {
+    characters,
+    scenesWithoutTime: scenes.filter((s) => !s.storyTime.trim()).length
+  }
+}
 
 /** Runs every rule plus the flow analysis; issues come in reading order. */
 export function runScriptChecks(ctx: ScriptCheckContext): ScriptIssue[] {

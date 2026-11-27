@@ -1,7 +1,13 @@
 import { randomUUID } from 'crypto'
 import { getDb } from '../db/client'
 import type { RestoreResult } from '../../shared/api'
-import type { ScriptLine, ScriptLineDraft, SnapshotMeta, SnapshotReason } from '../../shared/types'
+import type {
+  ScriptLine,
+  ScriptLineDraft,
+  SnapshotDetail,
+  SnapshotMeta,
+  SnapshotReason
+} from '../../shared/types'
 import { getChapter } from './chapter.service'
 import { listCharacters } from './character.service'
 import { listLines, saveLines } from './line.service'
@@ -15,6 +21,19 @@ export function listSnapshots(chapterId: string): SnapshotMeta[] {
     )
     .all(chapterId) as Omit<SnapshotRow, 'lines_json'>[]
   return rows.map(toSnapshotMeta)
+}
+
+/** The snapshot's metadata and the script it holds, for comparison and preview. */
+export function getSnapshot(snapshotId: string): SnapshotDetail {
+  const row = getDb().prepare('SELECT * FROM chapter_snapshots WHERE id = ?').get(snapshotId) as
+    SnapshotRow | undefined
+  if (!row) throw new Error(`Snapshot not found: ${snapshotId}`)
+  const lines = (JSON.parse(row.lines_json) as ScriptLineDraft[]).map((d) => ({
+    ...d,
+    // Snapshots from before narration was its own flag stored narration as a speakerless line.
+    narration: d.narration ?? (d.type === 'dialogue' && !d.characterId)
+  }))
+  return { ...toSnapshotMeta(row), lines }
 }
 
 /** Returns null when `skipIfUnchanged` is set and the content matches the latest snapshot. */

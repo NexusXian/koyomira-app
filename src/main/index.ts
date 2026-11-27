@@ -9,6 +9,7 @@ import { closeDb, initDb } from './db/client'
 import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { markDirty, runAutoSnapshots, startAutoSnapshots, stopAutoSnapshots } from './autoSnapshot'
+import { startAutoBackup, stopAutoBackup } from './backup'
 import { listSystemFonts } from './fonts'
 
 const FLUSH_TIMEOUT_MS = 5000
@@ -108,6 +109,7 @@ app.whenReady().then(() => {
   registerIpc(markDirty, buildMenu)
   buildMenu()
   startAutoSnapshots()
+  startAutoBackup()
   // Scan fonts in the background so the settings picker opens instantly.
   void listSystemFonts()
 
@@ -126,6 +128,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   stopAutoSnapshots()
+  stopAutoBackup()
   runAutoSnapshots()
   closeDb()
 })

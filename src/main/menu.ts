@@ -94,6 +94,17 @@ export function buildMenu(): void {
           click: send('zoomOut')
         },
         { type: 'separator' },
+        {
+          label: translate(lang, 'menu.focusMode'),
+          accelerator: 'CmdOrCtrl+Shift+F',
+          click: send('focusMode')
+        },
+        {
+          label: translate(lang, 'menu.commandPalette'),
+          accelerator: 'CmdOrCtrl+K',
+          click: send('commandPalette')
+        },
+        { type: 'separator' },
         { role: 'togglefullscreen' }
       ]
     },

@@ -16,11 +16,47 @@ import type {
   WritingGoals
 } from '../../../shared/types'
 import { useHistory, type LineChange } from './history'
+import { useCaret } from './caret'
 import { useOutline } from './outline'
+import { touchRecentScene } from './recent'
 import { askText } from './prompt'
 import { t } from './settings'
 
 const SAVE_DEBOUNCE_MS = 1000
+const TABS_PREFIX = 'koyomira.tabs.'
+
+interface TabMemory {
+  tabs: ID[]
+  active: ID | null
+  closed: ID[]
+}
+
+function loadTabs(projectId: ID | null): TabMemory {
+  if (!projectId) return { tabs: [], active: null, closed: [] }
+  try {
+    const saved = JSON.parse(localStorage.getItem(TABS_PREFIX + projectId) ?? '{}') as Partial<
+      Record<keyof TabMemory, unknown>
+    >
+    const ids = (value: unknown): ID[] =>
+      Array.isArray(value) ? value.filter((x): x is ID => typeof x === 'string') : []
+    return {
+      tabs: ids(saved.tabs),
+      active: typeof saved.active === 'string' ? saved.active : null,
+      closed: ids(saved.closed)
+    }
+  } catch {
+    return { tabs: [], active: null, closed: [] }
+  }
+}
+
+function saveTabs(projectId: ID | null, tabs: ID[], active: ID | null, closed: ID[]): void {
+  if (!projectId) return
+  const keep = <T>(list: T[]): T[] => list.slice(-20)
+  localStorage.setItem(
+    TABS_PREFIX + projectId,
+    JSON.stringify({ tabs: keep(tabs), active, closed: keep(closed) })
+  )
+}
 
 export type SaveStatus = 'saved' | 'pending' | 'saving' | 'error'
 
@@ -31,6 +67,10 @@ interface WorkspaceState {
   characters: Character[]
   variables: Variable[]
   activeChapterId: ID | null
+  /** Scenes open as tabs, in the order they were opened. */
+  tabs: ID[]
+  /** Recently closed tabs, newest last. */
+  closedTabs: ID[]
   lines: ScriptLineDraft[]
   snapshots: SnapshotMeta[]
   saveStatus: SaveStatus
@@ -54,6 +94,9 @@ interface WorkspaceState {
   moveChapter(id: ID, direction: MoveDirection): Promise<void>
   removeChapter(id: ID): Promise<void>
   openChapter(id: ID | null): Promise<void>
+  switchTab(id: ID): Promise<void>
+  closeTab(id: ID): Promise<void>
+  reopenClosedTab(): Promise<void>
   updateSceneMarkers(
     id: ID,
     patch: Pick<ChapterPatch, 'endingType' | 'endingName' | 'routeName'>
@@ -138,6 +181,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     characters: [],
     variables: [],
     activeChapterId: null,
+    tabs: [],
+    closedTabs: [],
     lines: [],
     snapshots: [],
     saveStatus: 'saved',
@@ -171,9 +216,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
             characters: [],
             variables: [],
             activeChapterId: null,
+            tabs: [],
+            closedTabs: [],
             lines: [],
             snapshots: []
           })
+          localStorage.removeItem(TABS_PREFIX + id)
         }
         useOutline.getState().discard(id)
         useHistory.getState().clear()
@@ -190,15 +238,24 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           window.api.characters.list(id),
           window.api.variables.list(id)
         ])
+        const scenes = new Set(chapters.filter((c) => c.kind === 'scene').map((c) => c.id))
+        const saved = loadTabs(id)
+        const tabs = saved.tabs.filter((tab) => scenes.has(tab))
+        const closedTabs = saved.closed.filter((tab) => scenes.has(tab))
+        const active = saved.active && scenes.has(saved.active) ? saved.active : (tabs[0] ?? null)
         set({
           activeProjectId: id,
           chapters,
           characters,
           variables,
           activeChapterId: null,
+          tabs,
+          closedTabs,
           lines: [],
           snapshots: []
         })
+        saveTabs(id, tabs, active, closedTabs)
+        if (active) await get().openChapter(active)
       }).then(() => {}),
 
     importProject: async () => {
@@ -276,17 +333,36 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
 
     removeChapter: (id) =>
       guarded(async () => {
-        const { chapters, activeChapterId } = get()
+        const { chapters, activeChapterId, tabs, closedTabs, activeProjectId } = get()
         const removed = collectDescendants(chapters, id)
-        if (activeChapterId && removed.has(activeChapterId)) {
+        const remaining = tabs.filter((tab) => !removed.has(tab))
+        const closed = closedTabs.filter((tab) => !removed.has(tab))
+        const activeRemoved = Boolean(activeChapterId && removed.has(activeChapterId))
+        const index = activeChapterId ? tabs.indexOf(activeChapterId) : -1
+        if (activeRemoved) {
           if (saveTimer) clearTimeout(saveTimer)
           saveTimer = null
           await inFlight
-          set({ activeChapterId: null, lines: [], snapshots: [], saveStatus: 'saved' })
+          set({
+            tabs: remaining,
+            closedTabs: closed,
+            activeChapterId: null,
+            lines: [],
+            snapshots: [],
+            saveStatus: 'saved'
+          })
+        } else {
+          set({ tabs: remaining, closedTabs: closed })
         }
         useHistory.getState().drop(removed)
         await window.api.chapters.remove(id)
         await refreshChapters()
+        if (activeRemoved && remaining.length > 0) {
+          const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)]
+          await get().openChapter(next)
+        } else {
+          saveTabs(activeProjectId, get().tabs, get().activeChapterId, get().closedTabs)
+        }
       }).then(() => {}),
 
     openChapter: (id) =>
@@ -294,9 +370,61 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         if (id === get().activeChapterId) return
         if (!(await get().flush())) return
         const lines = id ? await window.api.lines.list(id) : []
-        set({ activeChapterId: id, lines, saveStatus: 'saved', focusLine: null })
+        const scene = id ? get().chapters.find((c) => c.id === id && c.kind === 'scene') : null
+        set((s) => ({
+          activeChapterId: id,
+          lines,
+          saveStatus: 'saved',
+          focusLine: null,
+          tabs: scene && !s.tabs.includes(scene.id) ? [...s.tabs, scene.id] : s.tabs
+        }))
+        useCaret.getState().setActiveLine(null)
         useHistory.getState().setChapter(id)
         await refreshSnapshots()
+        const { activeProjectId, tabs, closedTabs } = get()
+        saveTabs(activeProjectId, tabs, id, closedTabs)
+        // A restored tab keeps the closed list, so reopening the project does not resurrect it.
+        if (scene) touchRecentScene(activeProjectId, scene.id)
+      }).then(() => {}),
+
+    switchTab: async (id) => {
+      await get().openChapter(id)
+    },
+
+    closeTab: (id) =>
+      guarded(async () => {
+        const { tabs, activeChapterId, closedTabs } = get()
+        const index = tabs.indexOf(id)
+        if (index < 0) return
+        if (activeChapterId === id && !(await get().flush())) return
+        const remaining = tabs.filter((tab) => tab !== id)
+        const closed = [...closedTabs.filter((tab) => tab !== id), id].slice(-20)
+        set({ tabs: remaining, closedTabs: closed })
+        if (activeChapterId === id) {
+          const next = remaining[Math.min(index, remaining.length - 1)] ?? null
+          if (next) await get().openChapter(next)
+          else {
+            set({ activeChapterId: null, lines: [], snapshots: [], saveStatus: 'saved' })
+            useHistory.getState().setChapter(null)
+            saveTabs(get().activeProjectId, remaining, null, closed)
+          }
+        } else {
+          saveTabs(get().activeProjectId, remaining, activeChapterId, closed)
+        }
+      }).then(() => {}),
+
+    reopenClosedTab: () =>
+      guarded(async () => {
+        const closed = [...get().closedTabs]
+        while (closed.length) {
+          const id = closed.pop()!
+          if (get().chapters.some((c) => c.id === id && c.kind === 'scene')) {
+            set({ closedTabs: closed })
+            await get().openChapter(id)
+            return
+          }
+        }
+        set({ closedTabs: [] })
       }).then(() => {}),
 
     updateSceneMarkers: async (id, patch) => get().updateChapter(id, patch),

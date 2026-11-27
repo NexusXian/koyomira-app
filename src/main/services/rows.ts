@@ -20,6 +20,7 @@ import type {
   ScriptLineType,
   SnapshotMeta,
   SnapshotReason,
+  Snippet,
   Term,
   Variable,
   VariableType
@@ -358,6 +359,30 @@ export function toAnnotation(r: AnnotationRow): Annotation {
     status: r.status,
     linkChapterId: r.link_chapter_id,
     anchored: r.anchored === 1,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface SnippetRow {
+  id: string
+  project_id: string
+  name: string
+  category: string
+  lines_json: string
+  created_at: number
+  updated_at: number
+  version: number
+}
+
+export function toSnippet(r: SnippetRow): Snippet {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    name: r.name,
+    category: r.category,
+    lines: JSON.parse(r.lines_json) as Snippet['lines'],
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version

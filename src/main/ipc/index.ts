@@ -31,6 +31,7 @@ import {
 import { applyReplace, previewReplace, searchProject } from '../services/search.service'
 import {
   createSnapshot,
+  getSnapshot,
   listSnapshots,
   removeSnapshot,
   restoreSnapshot
@@ -46,6 +47,7 @@ import {
   updateThread
 } from '../services/thread.service'
 import { exportProjectToFile, importProjectFromFile } from '../projectFile'
+import { exportSnippetsToFile, importSnippetsFromFile } from '../snippetFile'
 import { exportScriptToFile } from '../scriptExport'
 import { getSettings, updateSettings } from '../settings'
 import { listSystemFonts } from '../fonts'
@@ -61,6 +63,7 @@ import {
   parseGoals,
   parseReplaceInput,
   parseSearchInput,
+  parseSnippet,
   parseTerm,
   parseThread,
   parseVariable
@@ -72,6 +75,12 @@ import {
   removeVariable,
   updateVariable
 } from '../services/variable.service'
+import {
+  createSnippet,
+  listSnippets,
+  removeSnippet,
+  updateSnippet
+} from '../services/snippet.service'
 
 const DIRECTIONS: readonly MoveDirection[] = ['up', 'down']
 
@@ -165,6 +174,7 @@ export function registerIpc(
   })
 
   ipcMain.handle(IPC.snapshotList, (_e, chapterId: unknown) => listSnapshots(id(chapterId)))
+  ipcMain.handle(IPC.snapshotGet, (_e, snapshotId: unknown) => getSnapshot(id(snapshotId)))
   ipcMain.handle(IPC.snapshotCreate, (_e, chapterId: unknown) =>
     createSnapshot(id(chapterId), 'manual')
   )
@@ -217,6 +227,31 @@ export function registerIpc(
   ipcMain.handle(IPC.annotationRemove, (_e, annotationId: unknown) =>
     removeAnnotation(id(annotationId))
   )
+
+  ipcMain.handle(IPC.snippetList, (_e, projectId: unknown) =>
+    listSnippets(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(IPC.snippetCreate, (_e, projectId: unknown, input: unknown) =>
+    createSnippet(id(projectId, 'projectId'), parseSnippet(input))
+  )
+  ipcMain.handle(IPC.snippetUpdate, (_e, snippetId: unknown, input: unknown) =>
+    updateSnippet(id(snippetId), parseSnippet(input))
+  )
+  ipcMain.handle(IPC.snippetRemove, (_e, snippetId: unknown) => removeSnippet(id(snippetId)))
+  ipcMain.handle(IPC.snippetImport, (e, projectId: unknown) =>
+    importSnippetsFromFile(BrowserWindow.fromWebContents(e.sender), id(projectId, 'projectId'))
+  )
+  ipcMain.handle(IPC.snippetExport, (e, projectId: unknown) =>
+    exportSnippetsToFile(BrowserWindow.fromWebContents(e.sender), id(projectId, 'projectId'))
+  )
+
+  ipcMain.handle(IPC.toggleFullScreen, (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) return false
+    const next = !win.isFullScreen()
+    win.setFullScreen(next)
+    return next
+  })
 
   ipcMain.handle(IPC.statsOverview, (_e, projectId: unknown) => getStatsOverview(id(projectId)))
   ipcMain.handle(IPC.statsDaily, (_e, projectId: unknown, days: unknown) =>

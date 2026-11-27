@@ -4,6 +4,8 @@ import { join } from 'path'
 import {
   DEFAULT_SETTINGS,
   EDITOR_FONT_SIZE,
+  EDITOR_LINE_HEIGHT,
+  FOCUS_WIDTH,
   isAccelerator,
   LANGUAGES,
   SHORTCUT_COMMANDS,
@@ -73,6 +75,8 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
         ? (o.editorFontSize as number)
         : base.editorFontSize,
     editorFont: editorFont && editorFont.length <= 120 ? editorFont : base.editorFont,
+    editorLineHeight: inRange(o.editorLineHeight, EDITOR_LINE_HEIGHT, base.editorLineHeight),
+    focusWidth: inRange(o.focusWidth, FOCUS_WIDTH, base.focusWidth),
     shortcuts,
     onboarding: {
       welcomeVersion: version(onboarding.welcomeVersion, base.onboarding.welcomeVersion),
@@ -91,4 +95,14 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
 /** A whole number >= 0; anything else keeps the previous value. */
 function version(value: unknown, fallback: number): number {
   return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : fallback
+}
+
+/** A finite number inside the limits; anything else keeps the previous value. */
+function inRange(value: unknown, range: { min: number; max: number }, fallback: number): number {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= range.min &&
+    value <= range.max
+    ? value
+    : fallback
 }

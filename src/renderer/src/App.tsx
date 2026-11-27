@@ -8,6 +8,7 @@ import {
   GitBranch,
   LayoutGrid,
   ListTree,
+  Maximize2,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -21,17 +22,21 @@ import {
 import type { MessageKey } from '../../shared/messages'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { CharacterPanel } from './components/CharacterPanel'
+import { CommandPalette } from './components/CommandPalette'
 import { EmptyWorkspace } from './components/EmptyWorkspace'
 import { ExportDialog } from './components/ExportDialog'
+import { FocusBar } from './components/FocusBar'
 import { HelpButton } from './components/HelpButton'
 import { MenuButton } from './components/Menu'
 import { ProjectBar } from './components/ProjectBar'
 import { PromptDialog } from './components/PromptDialog'
 import { ResizeHandle } from './components/ResizeHandle'
 import { SceneBoard } from './components/SceneBoard'
+import { SceneTabs } from './components/SceneTabs'
 import { ScriptEditor } from './components/ScriptEditor'
 import { SettingsPage } from './components/SettingsPage'
 import { SidebarTree } from './components/SidebarTree'
+import { SnippetPanel } from './components/SnippetPanel'
 import { SnapshotPanel } from './components/SnapshotPanel'
 import { StatsPage } from './components/StatsPage'
 import { TermsPage } from './components/TermsPage'
@@ -47,6 +52,7 @@ import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
 import { useNav, type Page } from './stores/nav'
 import { useOnboarding } from './stores/onboarding'
 import { useOutline } from './stores/outline'
+import { usePalette } from './stores/palette'
 import { useSearch } from './stores/search'
 import { useSettings, useT } from './stores/settings'
 import { useTerms } from './stores/terms'
@@ -74,7 +80,10 @@ function App(): React.JSX.Element {
   const clearError = useWorkspace((s) => s.clearError)
   const storedWidths = useLayout((s) => s.widths)
   const collapsed = useLayout((s) => s.collapsed)
+  const focusMode = useLayout((s) => s.focusMode)
+  const toggleFocusMode = useLayout((s) => s.toggleFocusMode)
   const toggleCollapsed = useLayout((s) => s.toggleCollapsed)
+  const paletteSession = usePalette((s) => s.session)
   const viewport = useViewportWidth()
   const updateSettings = useSettings((s) => s.update)
   const page = useNav((s) => s.page)
@@ -82,9 +91,20 @@ function App(): React.JSX.Element {
   const [exportOpen, setExportOpen] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const hasRight = Boolean(activeProjectId) && page === 'script'
-  const showLeft = !collapsed.left
-  const showRight = hasRight && !collapsed.right
+  const showLeft = !focusMode && !collapsed.left
+  const showRight = !focusMode && hasRight && !collapsed.right
   const widths = fitWidths(storedWidths, viewport, { left: showLeft, right: showRight })
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        usePalette.getState().show(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(
     () =>
@@ -114,6 +134,11 @@ function App(): React.JSX.Element {
         } else if (command === 'find') {
           useNav.getState().setPage('script')
           useSearch.getState().show(true)
+        } else if (command === 'focusMode') {
+          useNav.getState().setPage('script')
+          useLayout.getState().toggleFocusMode()
+        } else if (command === 'commandPalette') {
+          usePalette.getState().show(true)
         } else if (command === 'zoomIn' || command === 'zoomOut' || command === 'zoomReset') {
           const { settings, update } = useSettings.getState()
           const uiScale =
@@ -162,7 +187,12 @@ function App(): React.JSX.Element {
   if (!initialized) return <div className={`app platform-${window.api.platform}`} />
 
   return (
-    <div className={`app platform-${window.api.platform} ${showLeft ? '' : 'left-collapsed'}`}>
+    <div
+      className={`app platform-${window.api.platform} ${showLeft ? '' : 'left-collapsed'} ${
+        focusMode ? 'focus-mode' : ''
+      }`}
+    >
+      {focusMode && <FocusBar />}
       {showLeft && (
         <>
           <aside className="sidebar glass" style={{ width: widths.left }}>
@@ -173,61 +203,77 @@ function App(): React.JSX.Element {
         </>
       )}
       <div className="main-area">
-        <div className="main-toolbar">
-          <button
-            className="icon-btn panel-toggle"
-            onClick={() => toggleCollapsed('left')}
-            title={t(showLeft ? 'layout.hideLeft' : 'layout.showLeft')}
-            aria-label={t(showLeft ? 'layout.hideLeft' : 'layout.showLeft')}
-            aria-pressed={showLeft}
-          >
-            {showLeft ? <PanelLeftClose /> : <PanelLeftOpen />}
-          </button>
-          <span className="toolbar-spacer" />
-          {activeProjectId && (
-            <MenuButton
-              className="toolbar-btn"
-              title={t('export.menu')}
-              align="end"
-              items={[
-                {
-                  key: 'project',
-                  label: t('project.export'),
-                  icon: <Download />,
-                  onSelect: () => useWorkspace.getState().exportProject(activeProjectId)
-                },
-                {
-                  key: 'script',
-                  label: t('export.script'),
-                  icon: <FileDown />,
-                  onSelect: () => setExportOpen(true)
-                }
-              ]}
-            >
-              <Download />
-              {t('project.exportShort')}
-            </MenuButton>
-          )}
-          {hasRight && (
+        {!focusMode && (
+          <div className="main-toolbar">
             <button
               className="icon-btn panel-toggle"
-              onClick={() => toggleCollapsed('right')}
-              title={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
-              aria-label={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
-              aria-pressed={showRight}
+              onClick={() => toggleCollapsed('left')}
+              title={t(showLeft ? 'layout.hideLeft' : 'layout.showLeft')}
+              aria-label={t(showLeft ? 'layout.hideLeft' : 'layout.showLeft')}
+              aria-pressed={showLeft}
             >
-              {showRight ? <PanelRightClose /> : <PanelRightOpen />}
+              {showLeft ? <PanelLeftClose /> : <PanelLeftOpen />}
             </button>
-          )}
-        </div>
+            <span className="toolbar-spacer" />
+            <button
+              className="icon-btn panel-toggle"
+              onClick={() => {
+                setPage('script')
+                toggleFocusMode()
+              }}
+              title={t('focus.enter')}
+              aria-label={t('focus.enter')}
+            >
+              <Maximize2 />
+            </button>
+            {activeProjectId && (
+              <MenuButton
+                className="toolbar-btn"
+                title={t('export.menu')}
+                align="end"
+                items={[
+                  {
+                    key: 'project',
+                    label: t('project.export'),
+                    icon: <Download />,
+                    onSelect: () => useWorkspace.getState().exportProject(activeProjectId)
+                  },
+                  {
+                    key: 'script',
+                    label: t('export.script'),
+                    icon: <FileDown />,
+                    onSelect: () => setExportOpen(true)
+                  }
+                ]}
+              >
+                <Download />
+                {t('project.exportShort')}
+              </MenuButton>
+            )}
+            {hasRight && (
+              <button
+                className="icon-btn panel-toggle"
+                onClick={() => toggleCollapsed('right')}
+                title={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
+                aria-label={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
+                aria-pressed={showRight}
+              >
+                {showRight ? <PanelRightClose /> : <PanelRightOpen />}
+              </button>
+            )}
+          </div>
+        )}
         {error && (
           <div className="error-bar" role="alert">
             {error}
             <button onClick={clearError}>{t('common.close')}</button>
           </div>
         )}
+        {!focusMode && page === 'script' && activeProjectId && <SceneTabs />}
         <div className="workspace">
-          {page === 'settings' ? (
+          {focusMode ? (
+            <ScriptEditor />
+          ) : page === 'settings' ? (
             <SettingsPage onClose={toScript} />
           ) : !activeProjectId ? (
             <EmptyWorkspace onOpen={toScript} />
@@ -260,12 +306,14 @@ function App(): React.JSX.Element {
             <AnnotationPanel />
             <CharacterPanel />
             <VariablePanel />
+            <SnippetPanel />
             <SnapshotPanel />
           </aside>
         </>
       )}
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
       <PromptDialog />
+      <CommandPalette key={paletteSession} />
     </div>
   )
 }

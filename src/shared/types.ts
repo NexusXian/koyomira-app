@@ -162,6 +162,11 @@ export interface ChapterSnapshot extends BaseEntity {
 
 export type SnapshotMeta = Omit<ChapterSnapshot, 'linesJson'>
 
+/** A snapshot together with the script it holds. */
+export interface SnapshotDetail extends SnapshotMeta {
+  lines: ScriptLineDraft[]
+}
+
 export interface ProjectCreateInput {
   title: string
   subtitle?: string
@@ -487,6 +492,29 @@ export interface AnnotationInput {
   linkChapterId: ID | null
 }
 
+/* Script snippets */
+
+/** Reusable block of script lines, e.g. a common exchange or branch structure. */
+export interface Snippet extends BaseEntity {
+  projectId: ID
+  name: string
+  category: string
+  lines: ScriptLineDraft[]
+}
+
+export interface SnippetInput {
+  name: string
+  category: string
+  lines: ScriptLineDraft[]
+}
+
+/** One snippet in a portable snippet file. */
+export interface SnippetFileEntry {
+  name: string
+  category: string
+  lines: ScriptLineDraft[]
+}
+
 /* Writing statistics */
 
 export interface ProjectStats {
@@ -542,9 +570,16 @@ export interface WritingGoals {
 
 /* Script export */
 
-export type ExportFormat = 'txt' | 'markdown' | 'html' | 'json'
+export type ExportFormat = 'txt' | 'markdown' | 'html' | 'json' | 'pdf' | 'docx'
 
-export const EXPORT_FORMATS: readonly ExportFormat[] = ['txt', 'markdown', 'html', 'json']
+export const EXPORT_FORMATS: readonly ExportFormat[] = [
+  'txt',
+  'markdown',
+  'html',
+  'json',
+  'pdf',
+  'docx'
+]
 
 export interface ExportOptions {
   format: ExportFormat

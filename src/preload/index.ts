@@ -41,6 +41,7 @@ const api: KoyomiraApi = {
   },
   snapshots: {
     list: (chapterId) => ipcRenderer.invoke(IPC.snapshotList, chapterId),
+    get: (snapshotId) => ipcRenderer.invoke(IPC.snapshotGet, snapshotId),
     create: (chapterId) => ipcRenderer.invoke(IPC.snapshotCreate, chapterId),
     restore: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRestore, snapshotId),
     remove: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRemove, snapshotId)
@@ -70,6 +71,14 @@ const api: KoyomiraApi = {
       ipcRenderer.invoke(IPC.annotationCreate, projectId, chapterId, input),
     update: (id, input) => ipcRenderer.invoke(IPC.annotationUpdate, id, input),
     remove: (id) => ipcRenderer.invoke(IPC.annotationRemove, id)
+  },
+  snippets: {
+    list: (projectId) => ipcRenderer.invoke(IPC.snippetList, projectId),
+    create: (projectId, input) => ipcRenderer.invoke(IPC.snippetCreate, projectId, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.snippetUpdate, id, input),
+    remove: (id) => ipcRenderer.invoke(IPC.snippetRemove, id),
+    importFromFile: (projectId) => ipcRenderer.invoke(IPC.snippetImport, projectId),
+    exportToFile: (projectId) => ipcRenderer.invoke(IPC.snippetExport, projectId)
   },
   stats: {
     overview: (projectId) => ipcRenderer.invoke(IPC.statsOverview, projectId),
@@ -104,7 +113,8 @@ const api: KoyomiraApi = {
         handler(command)
       ipcRenderer.on(IPC.menuCommand, listener)
       return () => ipcRenderer.removeListener(IPC.menuCommand, listener)
-    }
+    },
+    toggleFullScreen: () => ipcRenderer.invoke(IPC.toggleFullScreen)
   }
 }
 
