@@ -3,12 +3,16 @@ import {
   CalendarClock,
   Camera,
   ChartColumn,
+  ClipboardCopy,
+  Command,
   Compass,
   FolderOpen,
   GitBranch,
   LayoutGrid,
   ListTree,
+  Maximize2,
   NotebookPen,
+  PanelsTopLeft,
   PenLine,
   Plus,
   Search,
@@ -46,6 +50,7 @@ const hasProject = (): boolean => Boolean(useWorkspace.getState().activeProjectI
 const sidebarOpen = (): boolean => !useLayout.getState().collapsed.left
 const rightPanelOpen = (): boolean => hasProject() && !useLayout.getState().collapsed.right
 const sceneOpen = (): boolean => Boolean(useWorkspace.getState().activeChapterId)
+const tabsOpen = (): boolean => useWorkspace.getState().tabs.length > 0
 const expand = (id: PanelKey) => (): void => useLayout.getState().expandSection(id)
 
 const basics: TourStep[] = [
@@ -88,6 +93,16 @@ const basics: TourStep[] = [
     when: hasProject
   },
   {
+    id: 'tabs',
+    target: '[data-tour="scene-tabs"]',
+    titleKey: 'tour.tabs.title',
+    descriptionKey: 'tour.tabs.description',
+    placement: 'bottom',
+    icon: PanelsTopLeft,
+    route: 'script',
+    when: () => hasProject() && sceneOpen() && tabsOpen()
+  },
+  {
     id: 'outline',
     target: '[data-tour="outline-page"] .editor-head',
     titleKey: 'tour.outline.title',
@@ -119,6 +134,17 @@ const basics: TourStep[] = [
     prepare: expand('variables')
   },
   {
+    id: 'snippets',
+    target: '[data-tour="snippet-panel"]',
+    titleKey: 'tour.snippets.title',
+    descriptionKey: 'tour.snippets.description',
+    placement: 'left',
+    icon: ClipboardCopy,
+    route: 'script',
+    when: rightPanelOpen,
+    prepare: expand('snippets')
+  },
+  {
     id: 'snapshots',
     target: '[data-tour="snapshot-panel"]',
     titleKey: 'tour.snapshots.title',
@@ -127,6 +153,26 @@ const basics: TourStep[] = [
     icon: Camera,
     when: () => rightPanelOpen() && sceneOpen(),
     prepare: expand('snapshots')
+  },
+  {
+    id: 'focus',
+    target: '[data-tour="focus-button"]',
+    titleKey: 'tour.focus.title',
+    descriptionKey: 'tour.focus.description',
+    placement: 'bottom',
+    icon: Maximize2,
+    route: 'script',
+    when: hasProject
+  },
+  {
+    id: 'palette',
+    target: '[data-tour="main-toolbar"]',
+    titleKey: 'tour.palette.title',
+    descriptionKey: 'tour.palette.description',
+    placement: 'bottom',
+    icon: Command,
+    route: 'script',
+    when: hasProject
   }
 ]
 

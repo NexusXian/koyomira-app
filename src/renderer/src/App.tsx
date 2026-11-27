@@ -204,7 +204,7 @@ function App(): React.JSX.Element {
       )}
       <div className="main-area">
         {!focusMode && (
-          <div className="main-toolbar">
+          <div className="main-toolbar" data-tour="main-toolbar">
             <button
               className="icon-btn panel-toggle"
               onClick={() => toggleCollapsed('left')}
@@ -217,6 +217,7 @@ function App(): React.JSX.Element {
             <span className="toolbar-spacer" />
             <button
               className="icon-btn panel-toggle"
+              data-tour="focus-button"
               onClick={() => {
                 setPage('script')
                 toggleFocusMode()

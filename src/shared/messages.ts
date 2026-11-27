@@ -614,7 +614,8 @@ const zh = {
   'tour.variables.title': '变量',
   'tour.variables.description': '用开关和数值记录好感度、flag 等剧情状态，供选项和跳转的条件使用。',
   'tour.snapshots.title': '历史快照',
-  'tour.snapshots.description': '为当前场景保存快照，随时可以回滚到之前的版本。',
+  'tour.snapshots.description':
+    '为当前场景保存快照，随时可以回滚到之前的版本；选择两个快照还能对比差异。',
   'tour.nav.title': '功能导航',
   'tour.nav.description':
     '流程图、场景板、检查、术语、伏笔、时间线和统计都在这里。点击切换，再点一次返回剧本。',
@@ -637,6 +638,18 @@ const zh = {
     '把待修改和待确认的地方记在剧本行上；这里汇总全部批注，完成后可以收起这一栏。',
   'tour.search.title': '全文搜索',
   'tour.search.description': '在全部章节里搜索台词、角色、变量和伏笔，点击结果直接跳到对应位置。',
+  'tour.tabs.title': '场景标签页',
+  'tour.tabs.description':
+    '打开过的场景会留在编辑器上方，点标签切换；关闭后可以用右侧按钮恢复，切换时会自动保存并回到上次的位置。',
+  'tour.snippets.title': '片段库',
+  'tour.snippets.description':
+    '把当前场景或选中的剧本行存为片段，之后在任何场景一键插入；也可以导入、导出片段文件。',
+  'tour.focus.title': '专注模式',
+  'tour.focus.description':
+    '点右上角的按钮隐藏两侧栏和工具栏，只留下剧本；顶部的浮动栏可以调整编辑宽度和行间距。',
+  'tour.palette.title': '命令面板',
+  'tour.palette.description':
+    '按 ⌘/Ctrl + K 打开命令面板，快速跳到任意场景或页面，也可以新建场景、打开设置等。',
   'tab.list': '打开的场景',
   'tab.close': '关闭标签页',
   'tab.reopen': '恢复关闭的标签页',
@@ -1349,7 +1362,7 @@ const en: Messages = {
     'Track flags and numbers such as affection, and use them in the conditions of choices and jumps.',
   'tour.snapshots.title': 'Snapshots',
   'tour.snapshots.description':
-    'Save a snapshot of the current scene and restore an earlier version at any time.',
+    'Save a snapshot of the current scene and restore an earlier version at any time. Select two snapshots to compare them.',
   'tour.nav.title': 'Workspace tools',
   'tour.nav.description':
     'Flow, board, checks, glossary, threads, timeline and stats live here. Click one to switch, and click again to return to the script.',
@@ -1380,6 +1393,18 @@ const en: Messages = {
   'tour.search.title': 'Full-text search',
   'tour.search.description':
     'Search lines, characters, variables and threads across all chapters, then jump straight to a result.',
+  'tour.tabs.title': 'Scene tabs',
+  'tour.tabs.description':
+    'Opened scenes stay as tabs above the editor. Click a tab to switch; after closing one, reopen it with the button on the right. Switching saves the scene and restores your place.',
+  'tour.snippets.title': 'Snippet library',
+  'tour.snippets.description':
+    'Save the current scene or selected script lines as a snippet, then insert it into any scene in one click. Snippet files can also be imported and exported.',
+  'tour.focus.title': 'Focus mode',
+  'tour.focus.description':
+    'Hide both sidebars and the toolbar to keep only the script. Use the floating bar at the top to adjust width and line spacing.',
+  'tour.palette.title': 'Command palette',
+  'tour.palette.description':
+    'Press ⌘/Ctrl + K to jump to any scene or page, create a scene, open settings and more.',
   'tab.list': 'Open scenes',
   'tab.close': 'Close tab',
   'tab.reopen': 'Reopen closed tab',
@@ -2086,7 +2111,7 @@ const ja: Messages = {
   'tour.variables.description': '好感度やフラグを記録し、選択肢やジャンプの条件に使います。',
   'tour.snapshots.title': 'スナップショット',
   'tour.snapshots.description':
-    '現在のシーンのスナップショットを保存し、いつでも以前の版へ復元できます。',
+    '現在のシーンのスナップショットを保存し、いつでも以前の版へ復元できます。2つのスナップショットを選ぶと差分も比較できます。',
   'tour.nav.title': 'ワークスペースの機能',
   'tour.nav.description':
     'フロー、シーンボード、チェック、用語集、伏線、タイムライン、統計はここにまとまっています。クリックで切り替え、もう一度クリックで台本に戻ります。',
@@ -2114,6 +2139,18 @@ const ja: Messages = {
   'tour.search.title': '全文検索',
   'tour.search.description':
     '全章の台詞、キャラクター、変数、伏線を検索し、結果から該当箇所へ移動できます。',
+  'tour.tabs.title': 'シーンタブ',
+  'tour.tabs.description':
+    '開いたシーンはエディター上部にタブとして残ります。タブをクリックして切り替え、閉じた後は右側のボタンで復元できます。切り替え時は自動保存され、前回の位置に戻ります。',
+  'tour.snippets.title': 'スニペットライブラリ',
+  'tour.snippets.description':
+    '現在のシーンや選択した行をスニペットとして保存し、どのシーンにもワンクリックで挿入できます。スニペットファイルのインポートとエクスポートもできます。',
+  'tour.focus.title': '集中モード',
+  'tour.focus.description':
+    '右上のボタンで両側のパネルとツールバーを隠し、台本だけを表示します。上部のフローティングバーで幅と行間を調整できます。',
+  'tour.palette.title': 'コマンドパレット',
+  'tour.palette.description':
+    '⌘/Ctrl + K でコマンドパレットを開き、任意のシーンやページへ移動したり、シーンの作成や設定の表示などを行えます。',
   'tab.list': '開いているシーン',
   'tab.close': 'タブを閉じる',
   'tab.reopen': '閉じたタブを開き直す',
@@ -2825,7 +2862,7 @@ const ru: Messages = {
     'Флаги и числа хранят симпатию, сюжетные состояния и т. п. и используются в условиях выбора и переходов.',
   'tour.snapshots.title': 'Снимки',
   'tour.snapshots.description':
-    'Сохраняйте снимки текущей сцены и в любой момент откатывайтесь к прошлым версиям.',
+    'Сохраняйте снимки текущей сцены и в любой момент откатывайтесь к прошлым версиям. Выберите два снимка, чтобы сравнить их.',
   'tour.nav.title': 'Навигация',
   'tour.nav.description':
     'Схема, карточки, проверка, глоссарий, линии, хронология и статистика — здесь. Щёлкните, чтобы перейти; ещё раз — вернуться к сценарию.',
@@ -2856,6 +2893,18 @@ const ru: Messages = {
   'tour.search.title': 'Поиск по тексту',
   'tour.search.description':
     'Ищите реплики, персонажей, переменные и линии по всем главам; щёлкните результат для перехода.',
+  'tour.tabs.title': 'Вкладки сцен',
+  'tour.tabs.description':
+    'Открытые сцены остаются вкладками над редактором. Щёлкните вкладку, чтобы переключиться; закрытую можно восстановить кнопкой справа. При переключении сцена сохраняется, а место возвращается.',
+  'tour.snippets.title': 'Библиотека фрагментов',
+  'tour.snippets.description':
+    'Сохраните текущую сцену или выбранные строки как фрагмент и вставляйте его в любую сцену одним щелчком. Фрагменты можно импортировать и экспортировать.',
+  'tour.focus.title': 'Режим сосредоточения',
+  'tour.focus.description':
+    'Кнопка справа сверху скрывает обе панели и инструменты, оставляя только сценарий. Плавающая панель сверху регулирует ширину и межстрочный интервал.',
+  'tour.palette.title': 'Командная панель',
+  'tour.palette.description':
+    'Нажмите ⌘/Ctrl + K, чтобы перейти к любой сцене или странице, создать сцену, открыть настройки и не только.',
   'tab.list': 'Открытые сцены',
   'tab.close': 'Закрыть вкладку',
   'tab.reopen': 'Восстановить закрытую вкладку',

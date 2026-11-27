@@ -43,6 +43,7 @@ export function SnippetPanel(): React.JSX.Element | null {
     <PanelSection
       id="snippets"
       className="snippets-panel"
+      tour="snippet-panel"
       title={t('snippet.heading')}
       actions={
         <>

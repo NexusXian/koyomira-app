@@ -17,7 +17,7 @@ export function SceneTabs(): React.JSX.Element | null {
   const title = (id: string): string => chapters.find((c) => c.id === id)?.title ?? '?'
 
   return (
-    <div className="scene-tabs" role="tablist" aria-label={t('tab.list')}>
+    <div className="scene-tabs" role="tablist" data-tour="scene-tabs" aria-label={t('tab.list')}>
       {tabs.map((id) => (
         <div key={id} className={`scene-tab ${id === activeChapterId ? 'active' : ''}`}>
           <button
