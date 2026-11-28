@@ -273,5 +273,32 @@ export const migrations: string[] = [
     version INTEGER NOT NULL DEFAULT 1
   );
   CREATE INDEX idx_snippets_project ON snippets(project_id, category, name);
+  `,
+  `
+  CREATE TABLE script_branches (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_script_branches_project ON script_branches(project_id, updated_at);
+
+  -- chapter_id follows the shared scene tree: deleting a scene drops its branch copies.
+  CREATE TABLE script_branch_scenes (
+    id TEXT PRIMARY KEY,
+    branch_id TEXT NOT NULL REFERENCES script_branches(id) ON DELETE CASCADE,
+    chapter_id TEXT NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+    base_lines_json TEXT NOT NULL,
+    lines_json TEXT NOT NULL,
+    base_updated_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE UNIQUE INDEX idx_branch_scene_unique
+  ON script_branch_scenes(branch_id, chapter_id);
   `
 ]

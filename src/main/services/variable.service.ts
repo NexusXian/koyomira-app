@@ -1,8 +1,16 @@
 import { randomUUID } from 'crypto'
 import { getDb } from '../db/client'
-import type { ChoiceOption, Condition, Effect, Variable, VariableInput } from '../../shared/types'
+import type {
+  ChoiceOption,
+  Condition,
+  Effect,
+  ScriptLineDraft,
+  Variable,
+  VariableInput
+} from '../../shared/types'
 import { touchProject } from './chapter.service'
 import { toVariable, type LineRow, type VariableRow } from './rows'
+import { cleanBranchSceneLines } from './branchData.service'
 
 export function listVariables(projectId: string): Variable[] {
   const rows = getDb()
@@ -118,6 +126,16 @@ export function removeVariable(id: string): void {
         row.id
       )
     }
+    cleanBranchSceneLines(current.projectId, (line: ScriptLineDraft): ScriptLineDraft => ({
+      ...line,
+      conditions: keep(line.conditions),
+      effects: keep(line.effects),
+      options: line.options?.map((option) => ({
+        ...option,
+        conditions: keep(option.conditions),
+        effects: keep(option.effects)
+      }))
+    }))
     db.prepare('DELETE FROM variables WHERE id = ?').run(id)
     touchProject(current.projectId, now)
   })()

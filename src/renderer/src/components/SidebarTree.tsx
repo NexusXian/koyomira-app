@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileText,
   Flag,
+  GitBranch,
   Pencil,
   Plus,
   Route,
@@ -27,6 +28,14 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
   const t = useT()
   const chapters = useWorkspace((s) => s.chapters)
   const createChapter = useWorkspace((s) => s.createChapter)
+  const branchDiff = useWorkspace((s) => (s.activeBranchId ? s.branchDiff : null))
+  const branchChanged = useMemo(
+    () =>
+      new Set(
+        (branchDiff?.scenes ?? []).filter((scene) => scene.changed).map((scene) => scene.chapterId)
+      ),
+    [branchDiff]
+  )
 
   const { children, totalWords } = useMemo(() => {
     const map = new Map<ID | null, Chapter[]>()
@@ -79,6 +88,7 @@ export function SidebarTree({ onOpen }: { onOpen(): void }): React.JSX.Element {
             isLast={i === list.length - 1}
             onAdd={add}
             onOpen={onOpen}
+            branchChanged={branchChanged}
           />
         ))}
       </ul>
@@ -91,6 +101,7 @@ interface NodeProps {
   childrenMap: Map<ID | null, Chapter[]>
   isFirst: boolean
   isLast: boolean
+  branchChanged: ReadonlySet<ID>
   onAdd: (kind: ChapterKind, parentId: ID) => Promise<void>
   onOpen(): void
 }
@@ -100,6 +111,7 @@ function TreeNode({
   childrenMap,
   isFirst,
   isLast,
+  branchChanged,
   onAdd,
   onOpen
 }: NodeProps): React.JSX.Element {
@@ -115,6 +127,7 @@ function TreeNode({
   const isScene = node.kind === 'scene'
   const children = childrenMap.get(node.id) ?? []
   const words = node.wordCount + children.reduce((n, c) => n + c.wordCount, 0)
+  const isBranchChanged = isScene && branchChanged.has(node.id)
   const toggleLabel = t(folded ? 'tree.expand' : 'tree.fold', { name: node.title })
   return (
     <li>
@@ -159,6 +172,15 @@ function TreeNode({
               title={t('marker.routeTitle', { name: node.routeName })}
             >
               <Route />
+            </span>
+          )}
+          {isBranchChanged && (
+            <span
+              className="tree-marker branch"
+              title={t('branch.modifiedMarker')}
+              aria-label={t('branch.modifiedMarker')}
+            >
+              <GitBranch />
             </span>
           )}
           {node.endingType && (
@@ -236,6 +258,7 @@ function TreeNode({
               childrenMap={childrenMap}
               isFirst={i === 0}
               isLast={i === children.length - 1}
+              branchChanged={branchChanged}
               onAdd={onAdd}
               onOpen={onOpen}
             />

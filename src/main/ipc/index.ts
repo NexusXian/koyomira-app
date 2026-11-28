@@ -36,6 +36,21 @@ import {
   removeSnapshot,
   restoreSnapshot
 } from '../services/snapshot.service'
+import {
+  createBranch,
+  getBranchScene,
+  listBranches,
+  removeBranch,
+  saveBranchScene,
+  updateBranch
+} from '../services/branch.service'
+import {
+  getBranchDiffAgainstMain,
+  getBranchDiffSummary,
+  getBranchSceneDiff,
+  getBranchSceneDiffAgainstMain
+} from '../services/branchDiff.service'
+import { getMergeDetail, mergeScenes, previewMerge } from '../services/branchMerge.service'
 import { getStatsOverview, getDailyStats, setGoals } from '../services/stats.service'
 import { createTerm, listTerms, removeTerm, updateTerm } from '../services/term.service'
 import {
@@ -52,15 +67,28 @@ import { exportScriptToFile } from '../scriptExport'
 import { getSettings, updateSettings } from '../settings'
 import { listSystemFonts } from '../fonts'
 import {
+  createManualBackup,
+  getBackupStatus,
+  listBackups,
+  openBackupsFolder,
+  removeBackup,
+  restoreBackup
+} from '../backup'
+import {
   KINDS,
   OUTLINE_MAX_LENGTH,
   id,
   parseAnnotation,
+  parseBranchInput,
+  parseBranchPatch,
   parseChapterPatch,
   parseCharacter,
   parseDraft,
   parseExportOptions,
   parseGoals,
+  parseIds,
+  parseLines,
+  parseMergeResolutions,
   parseReplaceInput,
   parseSearchInput,
   parseSnippet,
@@ -68,7 +96,7 @@ import {
   parseThread,
   parseVariable
 } from '../services/parse'
-import { arr, obj, oneOf, optNatural, optStr, str, title } from '../services/validate'
+import { arr, backupName, obj, oneOf, optNatural, optStr, str, title } from '../services/validate'
 import {
   createVariable,
   listVariables,
@@ -160,6 +188,15 @@ export function registerIpc(
   })
   ipcMain.handle(IPC.fontsList, (_e, refresh: unknown) => listSystemFonts(refresh === true))
 
+  ipcMain.handle(IPC.backupList, () => listBackups())
+  ipcMain.handle(IPC.backupStatus, () => getBackupStatus())
+  ipcMain.handle(IPC.backupCreate, () => createManualBackup())
+  ipcMain.handle(IPC.backupRemove, (_e, name: unknown) => removeBackup(backupName(name, 'name')))
+  ipcMain.handle(IPC.backupRestore, (e, name: unknown) =>
+    restoreBackup(e.sender, backupName(name, 'name'))
+  )
+  ipcMain.handle(IPC.backupOpenFolder, () => openBackupsFolder())
+
   ipcMain.handle(IPC.outlineGet, (_e, projectId: unknown) => getOutline(id(projectId)))
   ipcMain.handle(IPC.outlineSave, (_e, projectId: unknown, content: unknown) =>
     saveOutline(id(projectId, 'projectId'), str(content, 'content', OUTLINE_MAX_LENGTH))
@@ -180,6 +217,51 @@ export function registerIpc(
   )
   ipcMain.handle(IPC.snapshotRemove, (_e, snapshotId: unknown) => removeSnapshot(id(snapshotId)))
   ipcMain.handle(IPC.snapshotRestore, (_e, snapshotId: unknown) => restoreSnapshot(id(snapshotId)))
+
+  ipcMain.handle(IPC.branchList, (_e, projectId: unknown) => listBranches(id(projectId)))
+  ipcMain.handle(IPC.branchCreate, (_e, projectId: unknown, input: unknown) =>
+    createBranch(id(projectId, 'projectId'), parseBranchInput(input))
+  )
+  ipcMain.handle(IPC.branchUpdate, (_e, branchId: unknown, patch: unknown) =>
+    updateBranch(id(branchId, 'branchId'), parseBranchPatch(patch))
+  )
+  ipcMain.handle(IPC.branchRemove, (_e, branchId: unknown) => removeBranch(id(branchId)))
+  ipcMain.handle(IPC.branchSceneGet, (_e, branchId: unknown, chapterId: unknown) =>
+    getBranchScene(id(branchId, 'branchId'), id(chapterId, 'chapterId'))
+  )
+  ipcMain.handle(
+    IPC.branchSceneSave,
+    (_e, branchId: unknown, chapterId: unknown, lines: unknown) => {
+      saveBranchScene(id(branchId, 'branchId'), id(chapterId, 'chapterId'), parseLines(lines))
+    }
+  )
+  ipcMain.handle(IPC.branchDiff, (_e, branchId: unknown) =>
+    getBranchDiffSummary(id(branchId, 'branchId'))
+  )
+  ipcMain.handle(IPC.branchDiffScene, (_e, branchId: unknown, chapterId: unknown) =>
+    getBranchSceneDiff(id(branchId, 'branchId'), id(chapterId, 'chapterId'))
+  )
+  ipcMain.handle(IPC.branchDiffMain, (_e, branchId: unknown) =>
+    getBranchDiffAgainstMain(id(branchId, 'branchId'))
+  )
+  ipcMain.handle(IPC.branchDiffSceneMain, (_e, branchId: unknown, chapterId: unknown) =>
+    getBranchSceneDiffAgainstMain(id(branchId, 'branchId'), id(chapterId, 'chapterId'))
+  )
+  ipcMain.handle(IPC.branchMergePreview, (_e, branchId: unknown) =>
+    previewMerge(id(branchId, 'branchId'))
+  )
+  ipcMain.handle(IPC.branchMergeDetail, (_e, branchId: unknown, chapterId: unknown) =>
+    getMergeDetail(id(branchId, 'branchId'), id(chapterId, 'chapterId'))
+  )
+  ipcMain.handle(
+    IPC.branchMerge,
+    (_e, branchId: unknown, chapterIds: unknown, resolutions: unknown) =>
+      mergeScenes(
+        id(branchId, 'branchId'),
+        parseIds(chapterIds, 'chapterIds'),
+        parseMergeResolutions(resolutions)
+      )
+  )
 
   ipcMain.handle(IPC.searchSearch, (_e, input: unknown) => searchProject(parseSearchInput(input)))
   ipcMain.handle(IPC.searchPreviewReplace, (_e, input: unknown) =>

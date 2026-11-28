@@ -25,6 +25,7 @@ import {
   type Language
 } from '../../../shared/settings'
 import { useSettings, useT } from '../stores/settings'
+import { BackupSettings } from './BackupSettings'
 import { FontPicker } from './FontPicker'
 import { ShortcutSettings } from './ShortcutSettings'
 
@@ -266,6 +267,8 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
           </select>
         </div>
       </section>
+
+      <BackupSettings />
 
       <ShortcutSettings />
     </main>

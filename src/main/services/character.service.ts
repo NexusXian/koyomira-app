@@ -4,6 +4,7 @@ import type { Character, CharacterInput } from '../../shared/types'
 import { touchProject } from './chapter.service'
 import { toCharacter, type CharacterRow } from './rows'
 import { forgetCharacter } from './thread.service'
+import { cleanBranchSceneLines } from './branchData.service'
 
 export function listCharacters(projectId: string): Character[] {
   const rows = getDb()
@@ -84,6 +85,9 @@ export function removeCharacter(id: string): void {
       `UPDATE script_lines SET character_id = NULL, monologue = 0, updated_at = ?, version = version + 1
        WHERE character_id = ?`
     ).run(now, id)
+    cleanBranchSceneLines(current.projectId, (line) =>
+      line.characterId === id ? { ...line, characterId: null, monologue: false } : line
+    )
     db.prepare('DELETE FROM characters WHERE id = ?').run(id)
     forgetCharacter(current.projectId, id, now)
     touchProject(current.projectId, now)

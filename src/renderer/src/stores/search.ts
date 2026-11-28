@@ -263,6 +263,10 @@ export const useSearch = create<SearchState>((set, get) => {
         set({ error: t('search.emptyQuery') })
         return
       }
+      if (useWorkspace.getState().activeBranchId) {
+        set({ error: t('search.branchReplaceDisabled') })
+        return
+      }
       set({ busy: true, error: null })
       try {
         const projectId = useWorkspace.getState().activeProjectId

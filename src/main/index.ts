@@ -9,7 +9,7 @@ import { closeDb, initDb } from './db/client'
 import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { markDirty, runAutoSnapshots, startAutoSnapshots, stopAutoSnapshots } from './autoSnapshot'
-import { startAutoBackup, stopAutoBackup } from './backup'
+import { startAutoBackup, stopAutoBackup, syncAutoBackupSettings } from './backup'
 import { listSystemFonts } from './fonts'
 
 const FLUSH_TIMEOUT_MS = 5000
@@ -106,7 +106,10 @@ app.whenReady().then(() => {
 
   loadSettings()
   initDb()
-  registerIpc(markDirty, buildMenu)
+  registerIpc(markDirty, () => {
+    buildMenu()
+    syncAutoBackupSettings()
+  })
   buildMenu()
   startAutoSnapshots()
   startAutoBackup()

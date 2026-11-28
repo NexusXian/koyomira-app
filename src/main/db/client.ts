@@ -4,10 +4,21 @@ import { join } from 'path'
 import { migrations } from './schema'
 
 let db: Database.Database | null = null
+let locked = false
 
 export function getDb(): Database.Database {
+  if (locked) throw new Error('Database is locked while a backup is restored')
   if (!db) throw new Error('Database is not initialized')
   return db
+}
+
+/** Rejects database access while files are swapped during a restore. */
+export function lockDb(): void {
+  locked = true
+}
+
+export function unlockDb(): void {
+  locked = false
 }
 
 export function initDb(): void {

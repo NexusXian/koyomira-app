@@ -16,6 +16,8 @@ import type {
   PlotThreadRelation,
   PlotThreadStatus,
   Project,
+  ScriptBranch,
+  ScriptBranchStatus,
   ScriptLine,
   ScriptLineType,
   SnapshotMeta,
@@ -201,6 +203,41 @@ export function toSnapshotMeta(r: Omit<SnapshotRow, 'lines_json'>): SnapshotMeta
 
 export function toSnapshot(r: SnapshotRow): ChapterSnapshot {
   return { ...toSnapshotMeta(r), linesJson: r.lines_json }
+}
+
+export interface BranchRow {
+  id: string
+  project_id: string
+  name: string
+  description: string
+  status: ScriptBranchStatus
+  created_at: number
+  updated_at: number
+  version: number
+}
+
+export function toBranch(r: BranchRow): ScriptBranch {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    name: r.name,
+    description: r.description,
+    status: r.status,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    version: r.version
+  }
+}
+
+export interface BranchSceneRow {
+  id: string
+  branch_id: string
+  chapter_id: string
+  base_lines_json: string
+  lines_json: string
+  base_updated_at: number
+  updated_at: number
+  version: number
 }
 
 export interface OutlineRow {

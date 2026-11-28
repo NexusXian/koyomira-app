@@ -2,6 +2,8 @@ import { app, BrowserWindow, nativeTheme } from 'electron'
 import { readFileSync, renameSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import {
+  BACKUP_INTERVALS,
+  BACKUP_RETENTIONS,
   DEFAULT_SETTINGS,
   EDITOR_FONT_SIZE,
   EDITOR_LINE_HEIGHT,
@@ -63,6 +65,10 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
   const onboarding = (
     typeof o.onboarding === 'object' && o.onboarding ? o.onboarding : {}
   ) as Record<string, unknown>
+  const backup = (typeof o.autoBackup === 'object' && o.autoBackup ? o.autoBackup : {}) as Record<
+    string,
+    unknown
+  >
   const editorFont = typeof o.editorFont === 'string' ? o.editorFont.trim() : ''
   return {
     theme: THEMES.includes(o.theme as ThemeSetting) ? (o.theme as ThemeSetting) : base.theme,
@@ -88,8 +94,25 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
         onboarding.dismissedTourVersion,
         base.onboarding.dismissedTourVersion
       )
+    },
+    autoBackup: {
+      enabled: typeof backup.enabled === 'boolean' ? backup.enabled : base.autoBackup.enabled,
+      intervalMinutes: oneOf(
+        backup.intervalMinutes,
+        BACKUP_INTERVALS,
+        base.autoBackup.intervalMinutes
+      ),
+      retentionCount: oneOf(
+        backup.retentionCount,
+        BACKUP_RETENTIONS,
+        base.autoBackup.retentionCount
+      )
     }
   }
+}
+
+function oneOf(value: unknown, allowed: readonly number[], fallback: number): number {
+  return typeof value === 'number' && allowed.includes(value) ? value : fallback
 }
 
 /** A whole number >= 0; anything else keeps the previous value. */

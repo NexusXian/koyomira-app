@@ -43,6 +43,8 @@ import { TermsPage } from './components/TermsPage'
 import { ThreadsPage } from './components/ThreadsPage'
 import { TimelinePage } from './components/TimelinePage'
 import { LintPage } from './components/LintPage'
+import { BranchBar } from './branches/BranchBar'
+import { BranchManager } from './branches/BranchManager'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
 import { VariablePanel } from './components/VariablePanel'
@@ -89,6 +91,7 @@ function App(): React.JSX.Element {
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
   const [exportOpen, setExportOpen] = useState(false)
+  const [branchOpen, setBranchOpen] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const hasRight = Boolean(activeProjectId) && page === 'script'
   const showLeft = !focusMode && !collapsed.left
@@ -228,6 +231,16 @@ function App(): React.JSX.Element {
               <Maximize2 />
             </button>
             {activeProjectId && (
+              <button
+                className="toolbar-btn"
+                title={t('branch.open')}
+                onClick={() => setBranchOpen(true)}
+              >
+                <GitBranch />
+                {t('branch.open')}
+              </button>
+            )}
+            {activeProjectId && (
               <MenuButton
                 className="toolbar-btn"
                 title={t('export.menu')}
@@ -271,6 +284,7 @@ function App(): React.JSX.Element {
           </div>
         )}
         {!focusMode && page === 'script' && activeProjectId && <SceneTabs />}
+        {page === 'script' && activeProjectId && <BranchBar />}
         <div className="workspace">
           {focusMode ? (
             <ScriptEditor />
@@ -313,6 +327,7 @@ function App(): React.JSX.Element {
         </>
       )}
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {branchOpen && <BranchManager onClose={() => setBranchOpen(false)} />}
       <PromptDialog />
       <CommandPalette key={paletteSession} />
     </div>

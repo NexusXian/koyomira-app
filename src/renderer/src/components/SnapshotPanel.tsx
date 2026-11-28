@@ -10,6 +10,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
   const activeChapterId = useWorkspace((s) => s.activeChapterId)
+  const activeBranchId = useWorkspace((s) => s.activeBranchId)
   const snapshots = useWorkspace((s) => s.snapshots)
   const createSnapshot = useWorkspace((s) => s.createSnapshot)
   const restoreSnapshot = useWorkspace((s) => s.restoreSnapshot)
@@ -17,7 +18,7 @@ export function SnapshotPanel(): React.JSX.Element | null {
   const [selected, setSelected] = useState<ID[]>([])
   const [pair, setPair] = useState<[SnapshotMeta, SnapshotMeta] | null>(null)
 
-  if (!activeChapterId) return null
+  if (!activeChapterId || activeBranchId) return null
 
   const compare = snapshots
     .filter((s) => selected.includes(s.id))

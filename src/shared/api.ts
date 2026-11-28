@@ -1,6 +1,11 @@
 import type {
   Annotation,
   AnnotationInput,
+  BranchCreateInput,
+  BranchMergeResult,
+  BranchPatch,
+  BranchScene,
+  BranchSummary,
   Chapter,
   ChapterCreateInput,
   Character,
@@ -20,6 +25,7 @@ import type {
   ReplaceInput,
   ReplacePreview,
   ReplaceResult,
+  ScriptBranch,
   ScriptLine,
   ScriptLineDraft,
   SearchResult,
@@ -35,6 +41,7 @@ import type {
   VariableInput,
   WritingGoals
 } from './types'
+import type { BranchDiffSummary, BranchMergeDetail, BranchMergePreview, LineDiff } from './diff'
 import type { AppSettings, SettingsPatch } from './settings'
 
 export const IPC = {
@@ -67,6 +74,19 @@ export const IPC = {
   snapshotGet: 'snapshot:get',
   snapshotRestore: 'snapshot:restore',
   snapshotRemove: 'snapshot:remove',
+  branchList: 'branch:list',
+  branchCreate: 'branch:create',
+  branchUpdate: 'branch:update',
+  branchRemove: 'branch:remove',
+  branchSceneGet: 'branch:scene-get',
+  branchSceneSave: 'branch:scene-save',
+  branchDiff: 'branch:diff',
+  branchDiffScene: 'branch:diff-scene',
+  branchDiffMain: 'branch:diff-main',
+  branchDiffSceneMain: 'branch:diff-scene-main',
+  branchMergePreview: 'branch:merge-preview',
+  branchMergeDetail: 'branch:merge-detail',
+  branchMerge: 'branch:merge',
   searchSearch: 'search:search',
   searchPreviewReplace: 'search:preview-replace',
   searchReplace: 'search:replace',
@@ -96,6 +116,12 @@ export const IPC = {
   scriptExport: 'export:script',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
+  backupList: 'backup:list',
+  backupStatus: 'backup:status',
+  backupCreate: 'backup:create',
+  backupRemove: 'backup:remove',
+  backupRestore: 'backup:restore',
+  backupOpenFolder: 'backup:open-folder',
   fontsList: 'fonts:list',
   flushRequest: 'app:flush-request',
   flushResult: 'app:flush-result',
@@ -120,6 +146,23 @@ export type MenuCommand =
 export interface RestoreResult {
   chapter: Chapter
   lines: ScriptLine[]
+}
+
+export type BackupKind = 'auto' | 'manual' | 'before_restore'
+
+export interface BackupInfo {
+  /** File name inside the backups folder; operations accept only this name. */
+  name: string
+  kind: BackupKind
+  createdAt: number
+  size: number
+}
+
+export interface BackupStatus {
+  total: number
+  totalSize: number
+  lastBackupAt: number | null
+  busy: boolean
 }
 
 export interface KoyomiraApi {
@@ -169,6 +212,27 @@ export interface KoyomiraApi {
     create(chapterId: ID): Promise<SnapshotMeta>
     restore(snapshotId: ID): Promise<RestoreResult>
     remove(snapshotId: ID): Promise<void>
+  }
+  branches: {
+    list(projectId: ID): Promise<BranchSummary[]>
+    create(projectId: ID, input: BranchCreateInput): Promise<ScriptBranch>
+    update(id: ID, patch: BranchPatch): Promise<ScriptBranch>
+    remove(id: ID): Promise<void>
+    /** The branch's copy of a scene; scenes added after the branch starts from current main. */
+    getScene(branchId: ID, chapterId: ID): Promise<BranchScene>
+    saveScene(branchId: ID, chapterId: ID, lines: ScriptLineDraft[]): Promise<void>
+    diff(branchId: ID): Promise<BranchDiffSummary>
+    diffScene(branchId: ID, chapterId: ID): Promise<LineDiff[]>
+    /** Main → branch comparison for the same scenes. */
+    diffAgainstMain(branchId: ID): Promise<BranchDiffSummary>
+    diffSceneAgainstMain(branchId: ID, chapterId: ID): Promise<LineDiff[]>
+    mergePreview(branchId: ID): Promise<BranchMergePreview>
+    mergeDetail(branchId: ID, chapterId: ID): Promise<BranchMergeDetail>
+    merge(
+      branchId: ID,
+      chapterIds: ID[],
+      resolutions: Partial<Record<ID, 'main' | 'branch'>>
+    ): Promise<BranchMergeResult>
   }
   search: {
     search(input: SearchInput): Promise<SearchResult[]>
@@ -222,6 +286,15 @@ export interface KoyomiraApi {
   settings: {
     get(): Promise<AppSettings>
     update(patch: SettingsPatch): Promise<AppSettings>
+  }
+  backups: {
+    list(): Promise<BackupInfo[]>
+    status(): Promise<BackupStatus>
+    create(): Promise<BackupInfo>
+    remove(name: string): Promise<void>
+    /** Creates a safety backup, replaces the database and restarts the app. */
+    restore(name: string): Promise<void>
+    openFolder(): Promise<void>
   }
   fonts: {
     /** Family names installed on the system, sorted; `refresh` rescans after a font install. */

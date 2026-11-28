@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type {
+  BranchPatch,
+  BranchSummary,
   Chapter,
   ChapterCreateInput,
   ChapterPatch,
@@ -9,18 +11,21 @@ import type {
   ID,
   MoveDirection,
   Project,
+  ScriptBranch,
   ScriptLineDraft,
   SnapshotMeta,
   Variable,
   VariableInput,
   WritingGoals
 } from '../../../shared/types'
+import type { BranchDiffSummary } from '../../../shared/diff'
 import { useHistory, type LineChange } from './history'
 import { useCaret } from './caret'
 import { useOutline } from './outline'
 import { touchRecentScene } from './recent'
 import { askText } from './prompt'
 import { t } from './settings'
+import { scenesInOrder } from '../utils/branching'
 
 const SAVE_DEBOUNCE_MS = 1000
 const TABS_PREFIX = 'koyomira.tabs.'
@@ -73,6 +78,9 @@ interface WorkspaceState {
   closedTabs: ID[]
   lines: ScriptLineDraft[]
   snapshots: SnapshotMeta[]
+  branches: BranchSummary[]
+  activeBranchId: ID | null
+  branchDiff: BranchDiffSummary | null
   saveStatus: SaveStatus
   error: string | null
   /** Line the editor should scroll to and focus; focusSeq bumps on every request. */
@@ -123,6 +131,17 @@ interface WorkspaceState {
   createSnapshot(): Promise<void>
   restoreSnapshot(id: ID): Promise<void>
   removeSnapshot(id: ID): Promise<void>
+
+  refreshBranches(): Promise<void>
+  createBranch(name: string, description?: string): Promise<ScriptBranch | null>
+  updateBranch(id: ID, patch: BranchPatch): Promise<ScriptBranch | null>
+  removeBranch(id: ID): Promise<void>
+  /** Flushes, then switches the editor to the branch's copy of the open scene. */
+  enterBranch(id: ID): Promise<boolean>
+  /** Flushes the branch, returns to main and reloads the open scene from the main script. */
+  exitBranch(): Promise<boolean>
+  refreshBranchDiff(): Promise<void>
+
   clearError(): void
 }
 
@@ -130,6 +149,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null
 let inFlight: Promise<boolean> | null = null
 // Incremented on every edit so a save only marks "saved" if nothing changed meanwhile.
 let editSeq = 0
+let branchDiffSeq = 0
 
 export const useWorkspace = create<WorkspaceState>((set, get) => {
   const fail = (err: unknown): void => {
@@ -146,12 +166,25 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     set({ snapshots: chapterId ? await window.api.snapshots.list(chapterId) : [] })
   }
 
+  /** Reads the open scene from the active branch, or from the main script. */
+  const readLines = async (chapterId: ID): Promise<ScriptLineDraft[]> => {
+    const branchId = get().activeBranchId
+    if (!branchId) return window.api.lines.list(chapterId)
+    return (await window.api.branches.getScene(branchId, chapterId)).lines
+  }
+
   const writeLines = async (): Promise<boolean> => {
-    const { activeChapterId: chapterId, lines } = get()
+    const { activeChapterId: chapterId, activeBranchId, lines } = get()
     if (!chapterId) return true
     const seq = editSeq
     set({ saveStatus: 'saving' })
     try {
+      if (activeBranchId) {
+        await window.api.branches.saveScene(activeBranchId, chapterId, lines)
+        set({ saveStatus: seq === editSeq ? 'saved' : 'pending' })
+        void get().refreshBranchDiff()
+        return true
+      }
       const chapter = await window.api.lines.save(chapterId, lines)
       set((s) => ({
         chapters: s.chapters.map((c) => (c.id === chapter.id ? chapter : c)),
@@ -185,6 +218,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     closedTabs: [],
     lines: [],
     snapshots: [],
+    branches: [],
+    activeBranchId: null,
+    branchDiff: null,
     saveStatus: 'saved',
     error: null,
     focusLine: null,
@@ -219,7 +255,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
             tabs: [],
             closedTabs: [],
             lines: [],
-            snapshots: []
+            snapshots: [],
+            branches: [],
+            activeBranchId: null,
+            branchDiff: null
           })
           localStorage.removeItem(TABS_PREFIX + id)
         }
@@ -233,10 +272,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       guarded(async () => {
         if (!(await get().flush())) return
         useHistory.getState().clear()
-        const [chapters, characters, variables] = await Promise.all([
+        const [chapters, characters, variables, branches] = await Promise.all([
           window.api.chapters.list(id),
           window.api.characters.list(id),
-          window.api.variables.list(id)
+          window.api.variables.list(id),
+          window.api.branches.list(id)
         ])
         const scenes = new Set(chapters.filter((c) => c.kind === 'scene').map((c) => c.id))
         const saved = loadTabs(id)
@@ -248,6 +288,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
           chapters,
           characters,
           variables,
+          branches,
+          activeBranchId: null,
+          branchDiff: null,
           activeChapterId: null,
           tabs,
           closedTabs,
@@ -369,18 +412,19 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       guarded(async () => {
         if (id === get().activeChapterId) return
         if (!(await get().flush())) return
-        const lines = id ? await window.api.lines.list(id) : []
+        const lines = id ? await readLines(id) : []
         const scene = id ? get().chapters.find((c) => c.id === id && c.kind === 'scene') : null
         set((s) => ({
           activeChapterId: id,
           lines,
           saveStatus: 'saved',
           focusLine: null,
+          snapshots: s.activeBranchId ? [] : s.snapshots,
           tabs: scene && !s.tabs.includes(scene.id) ? [...s.tabs, scene.id] : s.tabs
         }))
         useCaret.getState().setActiveLine(null)
         useHistory.getState().setChapter(id)
-        await refreshSnapshots()
+        if (!get().activeBranchId) await refreshSnapshots()
         const { activeProjectId, tabs, closedTabs } = get()
         saveTabs(activeProjectId, tabs, id, closedTabs)
         // A restored tab keeps the closed list, so reopening the project does not resurrect it.
@@ -443,9 +487,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     reloadActiveLines: async () => {
       const chapterId = get().activeChapterId
       if (!chapterId) return
-      const lines = await window.api.lines.list(chapterId)
+      const lines = await readLines(chapterId)
       if (get().activeChapterId !== chapterId) return
       set({ lines, saveStatus: 'saved' })
+      if (!get().activeBranchId) await refreshSnapshots()
     },
 
     requestFocusLine: (lineId) => set((s) => ({ focusLine: lineId, focusSeq: s.focusSeq + 1 })),
@@ -511,7 +556,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         await window.api.variables.remove(id)
         dropActiveHistory()
         const chapterId = get().activeChapterId
-        const lines = chapterId ? await window.api.lines.list(chapterId) : []
+        const lines = chapterId ? await readLines(chapterId) : []
         set((s) => ({
           variables: s.variables.filter((v) => v.id !== id),
           lines: chapterId === s.activeChapterId ? lines : s.lines
@@ -556,13 +601,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     createSnapshot: () =>
       guarded(async () => {
         const chapterId = get().activeChapterId
-        if (!chapterId || !(await get().flush())) return
+        if (!chapterId || get().activeBranchId || !(await get().flush())) return
         await window.api.snapshots.create(chapterId)
         await refreshSnapshots()
       }).then(() => {}),
 
     restoreSnapshot: (id) =>
       guarded(async () => {
+        if (get().activeBranchId) return
         if (!(await get().flush())) return
         const { chapter, lines } = await window.api.snapshots.restore(id)
         if (get().activeChapterId !== chapter.id) return
@@ -587,6 +633,110 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       guarded(async () => {
         await window.api.snapshots.remove(id)
         set((s) => ({ snapshots: s.snapshots.filter((snap) => snap.id !== id) }))
+      }).then(() => {}),
+
+    refreshBranches: () =>
+      guarded(async () => {
+        const projectId = get().activeProjectId
+        if (!projectId) return
+        set({ branches: await window.api.branches.list(projectId) })
+      }).then(() => {}),
+
+    createBranch: async (name, description) => {
+      const projectId = get().activeProjectId
+      if (!projectId || !(await get().flush())) return null
+      const created = await guarded(async () => {
+        const branch = await window.api.branches.create(projectId, { name, description })
+        set({ branches: await window.api.branches.list(projectId) })
+        return branch
+      })
+      return created ?? null
+    },
+
+    updateBranch: async (id, patch) => {
+      if (patch.status === 'archived' && get().activeBranchId === id) {
+        if (!(await get().exitBranch())) return null
+      }
+      const updated = await guarded(async () => {
+        const branch = await window.api.branches.update(id, patch)
+        await get().refreshBranches()
+        return branch
+      })
+      return updated ?? null
+    },
+
+    removeBranch: (id) =>
+      guarded(async () => {
+        if (get().activeBranchId === id && !(await get().exitBranch())) return
+        await window.api.branches.remove(id)
+        await get().refreshBranches()
+      }).then(() => {}),
+
+    enterBranch: async (id) => {
+      const branch = get().branches.find((b) => b.id === id)
+      if (!branch || branch.projectId !== get().activeProjectId) return false
+      if (branch.status !== 'active' || get().activeBranchId === id) return false
+      if (!(await get().flush())) return false
+
+      useHistory.getState().clear()
+      const chapterId = get().activeChapterId
+      set({ activeBranchId: id, branchDiff: null, snapshots: [] })
+      try {
+        if (chapterId) {
+          const scene = await window.api.branches.getScene(id, chapterId)
+          set({ lines: scene.lines, saveStatus: 'saved' })
+          useCaret.getState().setActiveLine(null)
+          useHistory.getState().setChapter(chapterId)
+        } else {
+          const first = scenesInOrder(get().chapters)[0]
+          if (first) await get().openChapter(first.id)
+        }
+      } catch (err) {
+        set({ activeBranchId: null })
+        if (chapterId) await refreshSnapshots()
+        fail(err)
+        return false
+      }
+      void get().refreshBranchDiff()
+      return true
+    },
+
+    exitBranch: async () => {
+      const branchId = get().activeBranchId
+      if (!branchId) return true
+      if (!(await get().flush())) return false
+      useHistory.getState().clear()
+      const chapterId = get().activeChapterId
+      try {
+        const lines = chapterId ? await window.api.lines.list(chapterId) : []
+        set({
+          activeBranchId: null,
+          branchDiff: null,
+          lines,
+          saveStatus: 'saved',
+          snapshots: []
+        })
+        useCaret.getState().setActiveLine(null)
+        useHistory.getState().setChapter(chapterId)
+        if (chapterId) await refreshSnapshots()
+        await get().refreshBranches()
+        return true
+      } catch (err) {
+        fail(err)
+        return false
+      }
+    },
+
+    refreshBranchDiff: () =>
+      guarded(async () => {
+        const branchId = get().activeBranchId
+        if (!branchId) {
+          set({ branchDiff: null })
+          return
+        }
+        const seq = ++branchDiffSeq
+        const diff = await window.api.branches.diff(branchId)
+        if (seq === branchDiffSeq && get().activeBranchId === branchId) set({ branchDiff: diff })
       }).then(() => {}),
 
     clearError: () => set({ error: null })

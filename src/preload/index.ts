@@ -46,6 +46,26 @@ const api: KoyomiraApi = {
     restore: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRestore, snapshotId),
     remove: (snapshotId) => ipcRenderer.invoke(IPC.snapshotRemove, snapshotId)
   },
+  branches: {
+    list: (projectId) => ipcRenderer.invoke(IPC.branchList, projectId),
+    create: (projectId, input) => ipcRenderer.invoke(IPC.branchCreate, projectId, input),
+    update: (id, patch) => ipcRenderer.invoke(IPC.branchUpdate, id, patch),
+    remove: (id) => ipcRenderer.invoke(IPC.branchRemove, id),
+    getScene: (branchId, chapterId) => ipcRenderer.invoke(IPC.branchSceneGet, branchId, chapterId),
+    saveScene: (branchId, chapterId, lines) =>
+      ipcRenderer.invoke(IPC.branchSceneSave, branchId, chapterId, lines),
+    diff: (branchId) => ipcRenderer.invoke(IPC.branchDiff, branchId),
+    diffScene: (branchId, chapterId) =>
+      ipcRenderer.invoke(IPC.branchDiffScene, branchId, chapterId),
+    diffAgainstMain: (branchId) => ipcRenderer.invoke(IPC.branchDiffMain, branchId),
+    diffSceneAgainstMain: (branchId, chapterId) =>
+      ipcRenderer.invoke(IPC.branchDiffSceneMain, branchId, chapterId),
+    mergePreview: (branchId) => ipcRenderer.invoke(IPC.branchMergePreview, branchId),
+    mergeDetail: (branchId, chapterId) =>
+      ipcRenderer.invoke(IPC.branchMergeDetail, branchId, chapterId),
+    merge: (branchId, chapterIds, resolutions) =>
+      ipcRenderer.invoke(IPC.branchMerge, branchId, chapterIds, resolutions)
+  },
   search: {
     search: (input) => ipcRenderer.invoke(IPC.searchSearch, input),
     previewReplace: (input) => ipcRenderer.invoke(IPC.searchPreviewReplace, input),
@@ -91,6 +111,14 @@ const api: KoyomiraApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     update: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch)
+  },
+  backups: {
+    list: () => ipcRenderer.invoke(IPC.backupList),
+    status: () => ipcRenderer.invoke(IPC.backupStatus),
+    create: () => ipcRenderer.invoke(IPC.backupCreate),
+    remove: (name) => ipcRenderer.invoke(IPC.backupRemove, name),
+    restore: (name) => ipcRenderer.invoke(IPC.backupRestore, name),
+    openFolder: () => ipcRenderer.invoke(IPC.backupOpenFolder)
   },
   fonts: {
     list: (refresh) => ipcRenderer.invoke(IPC.fontsList, refresh === true)

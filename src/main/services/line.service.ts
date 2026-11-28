@@ -23,25 +23,12 @@ export function listLines(chapterId: string): ScriptLine[] {
   return rows.map(toLine)
 }
 
-/**
- * Replaces the chapter's lines with `drafts` in a single transaction.
- * Unchanged lines keep their version; changed or moved lines get version + 1.
- */
-export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter {
+/** Rejects speakers, jump targets and variables that belong to another project. */
+export function validateDrafts(projectId: string, drafts: readonly ScriptLineDraft[]): void {
   const db = getDb()
-  const chapter = getChapter(chapterId)
-  const now = Date.now()
-
-  const existing = new Map<string, LineRow>()
-  for (const row of db
-    .prepare('SELECT * FROM script_lines WHERE chapter_id = ?')
-    .all(chapterId) as LineRow[]) {
-    existing.set(row.id, row)
-  }
-
   const characterIds = new Set(
     (
-      db.prepare('SELECT id FROM characters WHERE project_id = ?').all(chapter.projectId) as {
+      db.prepare('SELECT id FROM characters WHERE project_id = ?').all(projectId) as {
         id: string
       }[]
     ).map((r) => r.id)
@@ -60,7 +47,7 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
   for (const d of drafts) {
     const targets = [d.jumpTargetChapterId, ...(d.options ?? []).map((o) => o.targetChapterId)]
     for (const target of targets) {
-      if (target && foreignChapter.get(target, chapter.projectId)) {
+      if (target && foreignChapter.get(target, projectId)) {
         throw new Error(`Jump target ${target} is not a scene of this project`)
       }
     }
@@ -70,11 +57,30 @@ export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter
       ...(d.options ?? []).flatMap((o) => [...(o.conditions ?? []), ...(o.effects ?? [])])
     ]
     for (const rule of rules) {
-      if (foreignVariable.get(rule.variableId, chapter.projectId)) {
+      if (foreignVariable.get(rule.variableId, projectId)) {
         throw new Error(`Variable ${rule.variableId} does not belong to this project`)
       }
     }
   }
+}
+
+/**
+ * Replaces the chapter's lines with `drafts` in a single transaction.
+ * Unchanged lines keep their version; changed or moved lines get version + 1.
+ */
+export function saveLines(chapterId: string, drafts: ScriptLineDraft[]): Chapter {
+  const db = getDb()
+  const chapter = getChapter(chapterId)
+  const now = Date.now()
+
+  const existing = new Map<string, LineRow>()
+  for (const row of db
+    .prepare('SELECT * FROM script_lines WHERE chapter_id = ?')
+    .all(chapterId) as LineRow[]) {
+    existing.set(row.id, row)
+  }
+
+  validateDrafts(chapter.projectId, drafts)
 
   const owner = db.prepare('SELECT chapter_id FROM script_lines WHERE id = ?')
   const insert = db.prepare(

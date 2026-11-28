@@ -6,6 +6,8 @@ import {
   PLOT_THREAD_STATUSES,
   SEARCH_KINDS,
   type AnnotationInput,
+  type BranchCreateInput,
+  type BranchPatch,
   type ChapterPatch,
   type ChapterKind,
   type CharacterInput,
@@ -19,6 +21,7 @@ import {
   type PlotThreadInput,
   type ReplaceInput,
   type ReplaceTargetKind,
+  type ScriptBranchStatus,
   type ScriptLineDraft,
   type ScriptLineType,
   type SearchInput,
@@ -47,6 +50,7 @@ import {
 export const KINDS: readonly ChapterKind[] = ['chapter', 'scene']
 export const LINE_TYPES: readonly ScriptLineType[] = ['dialogue', 'stage', 'choice', 'jump', 'set']
 export const ENDING_TYPES: readonly EndingType[] = ['good', 'normal', 'bad', 'true']
+const BRANCH_STATUSES: readonly ScriptBranchStatus[] = ['active', 'archived']
 const VARIABLE_TYPES: readonly VariableType[] = ['bool', 'number']
 const CONDITION_OPS: readonly ConditionOp[] = ['eq', 'ne', 'gt', 'ge', 'lt', 'le']
 const EFFECT_OPS: readonly EffectOp[] = ['set', 'add', 'sub']
@@ -180,6 +184,41 @@ export function parseChapterPatch(value: unknown): ChapterPatch {
   const routeName = optNullableStr(o.routeName, 'routeName', 100)
   if (routeName !== undefined) patch.routeName = routeName
   return patch
+}
+
+export function parseBranchInput(value: unknown): BranchCreateInput {
+  const o = obj(value, 'branch')
+  return {
+    name: title(o.name, 'name'),
+    description: optStr(o.description, 'description', 5000)
+  }
+}
+
+export function parseBranchPatch(value: unknown): BranchPatch {
+  const o = obj(value, 'patch')
+  const patch: BranchPatch = {}
+  if (o.name !== undefined) patch.name = title(o.name, 'name')
+  const description = optStr(o.description, 'description', 5000)
+  if (description !== undefined) patch.description = description
+  if (o.status !== undefined) patch.status = oneOf(o.status, BRANCH_STATUSES, 'status')
+  return patch
+}
+
+export function parseLines(value: unknown): ScriptLineDraft[] {
+  return arr(value, 'lines').map(parseDraft)
+}
+
+export function parseIds(value: unknown, field: string): string[] {
+  return arr(value, field).map((v) => id(v, field))
+}
+
+export function parseMergeResolutions(value: unknown): Record<string, 'main' | 'branch'> {
+  const o = obj(value, 'resolutions')
+  const out: Record<string, 'main' | 'branch'> = {}
+  for (const [key, decision] of Object.entries(o)) {
+    out[id(key, 'resolution id')] = oneOf(decision, ['main', 'branch'] as const, 'resolution')
+  }
+  return out
 }
 
 export function parseSearchInput(value: unknown): SearchInput {

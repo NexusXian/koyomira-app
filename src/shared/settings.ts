@@ -67,6 +67,21 @@ export const DEFAULT_ONBOARDING: OnboardingSettings = {
   dismissedTourVersion: 0
 }
 
+export interface BackupSettings {
+  enabled: boolean
+  intervalMinutes: number
+  retentionCount: number
+}
+
+export const BACKUP_INTERVALS: readonly number[] = [5, 15, 30, 60]
+export const BACKUP_RETENTIONS: readonly number[] = [10, 20, 50, 100]
+
+export const DEFAULT_BACKUP: BackupSettings = {
+  enabled: true,
+  intervalMinutes: 15,
+  retentionCount: 20
+}
+
 export interface AppSettings {
   theme: ThemeSetting
   language: Language
@@ -82,6 +97,7 @@ export interface AppSettings {
   focusWidth: number
   shortcuts: Record<ShortcutCommand, string>
   onboarding: OnboardingSettings
+  autoBackup: BackupSettings
 }
 
 /** Settings to change. `onboarding` may list single fields; the others keep their saved value. */
@@ -106,7 +122,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   editorLineHeight: EDITOR_LINE_HEIGHT.initial,
   focusWidth: FOCUS_WIDTH.initial,
   shortcuts: { ...DEFAULT_SHORTCUTS },
-  onboarding: { ...DEFAULT_ONBOARDING }
+  onboarding: { ...DEFAULT_ONBOARDING },
+  autoBackup: { ...DEFAULT_BACKUP }
 }
 
 const MODIFIERS = ['CmdOrCtrl', 'Ctrl', 'Meta', 'Alt', 'Shift']

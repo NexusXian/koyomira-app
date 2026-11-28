@@ -146,6 +146,7 @@ export function ScriptEditor(): React.JSX.Element {
   const annotations = useAnnotations((s) => s.annotations)
   const openLineId = useAnnotations((s) => s.openLineId)
   const showNotes = useAnnotations((s) => s.show)
+  const activeBranchId = useWorkspace((s) => s.activeBranchId)
   const canUndo = useHistory((s) => s.undoCount > 0)
   const canRedo = useHistory((s) => s.redoCount > 0)
   const searchOpen = useSearch((s) => s.open)
@@ -528,6 +529,7 @@ export function ScriptEditor(): React.JSX.Element {
                   onClick={() => showNotes(line.id, { compose: true })}
                   title={t('annotation.add')}
                   aria-label={t('annotation.add')}
+                  disabled={activeBranchId !== null}
                 >
                   <StickyNote />
                 </button>

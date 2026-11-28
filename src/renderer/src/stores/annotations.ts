@@ -75,7 +75,8 @@ export const useAnnotations = create<AnnotationsState>((set, get) => {
 
     create: async (chapterId, line, body) => {
       const projectId = useWorkspace.getState().activeProjectId
-      if (!projectId || !(await useWorkspace.getState().flush())) return false
+      if (!projectId || useWorkspace.getState().activeBranchId) return false
+      if (!(await useWorkspace.getState().flush())) return false
       return guarded(async () => {
         const annotation = await window.api.annotations.create(projectId, chapterId, {
           body,

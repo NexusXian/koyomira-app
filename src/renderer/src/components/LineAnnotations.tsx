@@ -16,6 +16,7 @@ export function LineAnnotations({
 }): React.JSX.Element {
   const annotations = useAnnotations((s) => s.annotations)
   const focusId = useAnnotations((s) => s.focusId)
+  const activeBranchId = useWorkspace((s) => s.activeBranchId)
   const notes = useMemo(
     () => annotations.filter((a) => a.lineId === line.id),
     [annotations, line.id]
@@ -31,7 +32,7 @@ export function LineAnnotations({
       {notes.map((a) => (
         <AnnotationCard key={a.id} annotation={a} attention={a.id === focusId} />
       ))}
-      <Composer line={line} chapterId={chapterId} />
+      {!activeBranchId && <Composer line={line} chapterId={chapterId} />}
     </li>
   )
 }

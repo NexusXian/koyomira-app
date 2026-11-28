@@ -71,6 +71,7 @@ export function SearchPanel(): React.JSX.Element {
   const s = useSearch()
   const requestFocusLine = useWorkspace((x) => x.requestFocusLine)
   const openChapter = useWorkspace((x) => x.openChapter)
+  const activeBranchId = useWorkspace((x) => x.activeBranchId)
   const {
     query,
     replacement,
@@ -199,10 +200,22 @@ export function SearchPanel(): React.JSX.Element {
         <button type="button" disabled={!canReplace} onClick={() => void s.replaceSelected()}>
           {t('search.replace')}
         </button>
-        <MenuButton className="ghost" title={t('search.replaceAll')} items={scopeItems}>
-          {t('search.replaceAll')}
-          <ChevronDown />
-        </MenuButton>
+        {activeBranchId ? (
+          <button
+            type="button"
+            className="ghost"
+            disabled
+            title={t('search.branchReplaceDisabled')}
+          >
+            {t('search.replaceAll')}
+            <ChevronDown />
+          </button>
+        ) : (
+          <MenuButton className="ghost" title={t('search.replaceAll')} items={scopeItems}>
+            {t('search.replaceAll')}
+            <ChevronDown />
+          </MenuButton>
+        )}
         <span className="search-count">
           {searching ? t('search.searching') : t('search.count', { n: results.length })}
         </span>

@@ -15,7 +15,7 @@ export interface DiffStats {
   changed: number
 }
 
-const contentKey = (line: ScriptLineDraft): string =>
+export const lineContentKey = (line: ScriptLineDraft): string =>
   JSON.stringify([
     line.type,
     line.characterId,
@@ -55,7 +55,7 @@ export function diffLines(
   while (i < n && j < m) {
     if (before[i].id === after[j].id) {
       out.push({
-        kind: contentKey(before[i]) === contentKey(after[j]) ? 'same' : 'changed',
+        kind: lineContentKey(before[i]) === lineContentKey(after[j]) ? 'same' : 'changed',
         before: before[i],
         after: after[j]
       })
@@ -82,4 +82,55 @@ export function diffStats(rows: readonly LineDiff[]): DiffStats {
     else if (row.kind === 'changed') stats.changed++
   }
   return stats
+}
+
+/** Order-sensitive content comparison; ids must match and the lines must be identical in order. */
+export function sameLines(
+  before: readonly ScriptLineDraft[],
+  after: readonly ScriptLineDraft[]
+): boolean {
+  if (before.length !== after.length) return false
+  for (let i = 0; i < before.length; i++) {
+    if (before[i].id !== after[i].id) return false
+    if (lineContentKey(before[i]) !== lineContentKey(after[i])) return false
+  }
+  return true
+}
+
+export interface BranchSceneSummary {
+  chapterId: string
+  title: string
+  stats: DiffStats
+  changed: boolean
+}
+
+export interface BranchDiffSummary {
+  scenes: BranchSceneSummary[]
+  totals: DiffStats
+  changedSceneCount: number
+}
+
+export type MergeSceneState = 'merge' | 'conflict' | 'keep-main' | 'unchanged'
+
+export interface BranchMergePreviewScene {
+  chapterId: string
+  title: string
+  state: MergeSceneState
+  /** Changes the branch made relative to its base. */
+  stats: DiffStats
+  mainChanged: boolean
+  branchChanged: boolean
+}
+
+export interface BranchMergePreview {
+  scenes: BranchMergePreviewScene[]
+  mergeableCount: number
+  conflictCount: number
+  changedCount: number
+}
+
+export interface BranchMergeDetail {
+  base: ScriptLineDraft[]
+  main: ScriptLineDraft[]
+  branch: ScriptLineDraft[]
 }

@@ -153,6 +153,58 @@ export type ScriptLineDraft = Omit<
 
 export type SnapshotReason = 'auto' | 'manual' | 'before_restore'
 
+export type ScriptBranchStatus = 'active' | 'archived'
+
+export interface ScriptBranch extends BaseEntity {
+  projectId: ID
+  name: string
+  description: string
+  status: ScriptBranchStatus
+}
+
+export interface BranchCreateInput {
+  name: string
+  description?: string
+}
+
+export interface BranchPatch {
+  name?: string
+  description?: string
+  status?: ScriptBranchStatus
+}
+
+/** A branch plus the scene and line counters shown in the manager. */
+export interface BranchSummary extends ScriptBranch {
+  sceneCount: number
+  changedSceneCount: number
+  addedLines: number
+  removedLines: number
+  changedLines: number
+  /** Latest save of a changed scene; null when the branch has no changes. */
+  lastEditedAt: number | null
+}
+
+/** One scene's independent content inside a branch. */
+export interface BranchScene {
+  id: ID
+  branchId: ID
+  chapterId: ID
+  baseLines: ScriptLineDraft[]
+  lines: ScriptLineDraft[]
+  baseUpdatedAt: number
+  updatedAt: number
+}
+
+export interface BranchMergeResult {
+  /** Scenes whose main content was replaced by the branch version. */
+  mergedSceneIds: ID[]
+  /** Scenes that had conflicts, whether they were resolved to main or branch. */
+  conflictedSceneIds: ID[]
+  /** Selected scenes with nothing to merge. */
+  skippedSceneIds: ID[]
+  snapshotIds: ID[]
+}
+
 export interface ChapterSnapshot extends BaseEntity {
   chapterId: ID
   reason: SnapshotReason

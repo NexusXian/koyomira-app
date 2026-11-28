@@ -70,3 +70,15 @@ export function optNatural(value: unknown, field: string): number | null | undef
   }
   return value
 }
+
+const BACKUP_NAME = /^koyomira-(?:auto|manual|before-restore)-\d{4}-[0-9A-Za-z.-]+\.db$/
+const LEGACY_BACKUP_NAME = /^koyomira-\d{4}-[0-9A-Za-z.-]+\.db$/
+
+/** A bare backup file name produced by the backup service; never a path. */
+export function backupName(value: unknown, field: string): string {
+  const name = str(value, field, 200)
+  if (!BACKUP_NAME.test(name) && !LEGACY_BACKUP_NAME.test(name)) {
+    throw new Error(`Invalid ${field}: expected a backup file name`)
+  }
+  return name
+}
