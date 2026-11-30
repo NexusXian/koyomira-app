@@ -43,6 +43,35 @@ import type {
 } from './types'
 import type { BranchDiffSummary, BranchMergeDetail, BranchMergePreview, LineDiff } from './diff'
 import type { AppSettings, SettingsPatch } from './settings'
+import type {
+  CloudActionResult,
+  CloudConfigInput,
+  CloudLoginInput,
+  CloudRegisterInput,
+  CloudSettingsResult,
+  CloudStatus,
+  CloudSyncResult
+} from './cloud'
+import type {
+  AIAnalyzeRequest,
+  AIAnalyzeResult,
+  AIChatRequest,
+  AIChatStartResult,
+  AIConnectionResult,
+  AIFeatureConfig,
+  AIFeatureKey,
+  AIGenerateResult,
+  AIModel,
+  AIModelDiscoveryResult,
+  AIModelInput,
+  AIModelPatch,
+  AIProvider,
+  AIProviderInput,
+  AIProviderPatch,
+  AIRoleReportRequest,
+  AIRoleReportResult,
+  AIStreamEnvelope
+} from './ai'
 
 export const IPC = {
   projectList: 'project:list',
@@ -114,12 +143,46 @@ export const IPC = {
   statsDaily: 'stats:daily',
   statsGoals: 'stats:set-goals',
   scriptExport: 'export:script',
+  aiProviderList: 'ai:provider-list',
+  aiProviderCreate: 'ai:provider-create',
+  aiProviderUpdate: 'ai:provider-update',
+  aiProviderRemove: 'ai:provider-remove',
+  aiProviderTest: 'ai:provider-test',
+  aiProviderDiscover: 'ai:provider-discover',
+  aiCredentialSet: 'ai:credential-set',
+  aiCredentialHas: 'ai:credential-has',
+  aiCredentialClear: 'ai:credential-clear',
+  aiModelList: 'ai:model-list',
+  aiModelAdd: 'ai:model-add',
+  aiModelUpdate: 'ai:model-update',
+  aiModelRemove: 'ai:model-remove',
+  aiFeatureList: 'ai:feature-list',
+  aiFeatureSet: 'ai:feature-set',
+  aiFeatureClear: 'ai:feature-clear',
+  aiChatStart: 'ai:chat-start',
+  aiChatCancel: 'ai:chat-cancel',
+  aiGenerate: 'ai:generate',
+  aiAnalyze: 'ai:analyze',
+  aiRoleReport: 'ai:role-report',
+  aiStreamEvent: 'ai:stream-event',
+  cloudStatus: 'cloud:status',
+  cloudConfigure: 'cloud:configure',
+  cloudLogin: 'cloud:login',
+  cloudRegister: 'cloud:register',
+  cloudRegisterCode: 'cloud:register-code',
+  cloudLogout: 'cloud:logout',
+  cloudSync: 'cloud:sync',
+  cloudResolveConflict: 'cloud:resolve-conflict',
+  cloudUploadSettings: 'cloud:upload-settings',
+  cloudDownloadSettings: 'cloud:download-settings',
+  cloudEvent: 'cloud:event',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   backupList: 'backup:list',
   backupStatus: 'backup:status',
   backupCreate: 'backup:create',
   backupRemove: 'backup:remove',
+  backupRemoveMany: 'backup:remove-many',
   backupRestore: 'backup:restore',
   backupOpenFolder: 'backup:open-folder',
   fontsList: 'fonts:list',
@@ -287,11 +350,72 @@ export interface KoyomiraApi {
     get(): Promise<AppSettings>
     update(patch: SettingsPatch): Promise<AppSettings>
   }
+  ai: {
+    providers: {
+      list(): Promise<AIProvider[]>
+      create(input: AIProviderInput): Promise<AIProvider>
+      update(id: ID, patch: AIProviderPatch): Promise<AIProvider>
+      remove(id: ID): Promise<void>
+      test(id: ID): Promise<AIConnectionResult>
+      /** Fetches `/models`, stores the result and returns the provider's current models. */
+      discoverModels(id: ID): Promise<AIModelDiscoveryResult>
+    }
+    credentials: {
+      set(id: ID, apiKey: string): Promise<void>
+      has(id: ID): Promise<boolean>
+      clear(id: ID): Promise<void>
+    }
+    models: {
+      list(providerId?: ID): Promise<AIModel[]>
+      add(providerId: ID, input: AIModelInput): Promise<AIModel>
+      update(id: ID, patch: AIModelPatch): Promise<AIModel>
+      remove(id: ID): Promise<void>
+    }
+    features: {
+      list(): Promise<AIFeatureConfig[]>
+      set(
+        feature: AIFeatureKey,
+        input: {
+          providerId: ID | null
+          modelId: string | null
+          parameters?: Record<string, unknown>
+        }
+      ): Promise<AIFeatureConfig>
+      clear(feature: AIFeatureKey): Promise<void>
+    }
+    chat: {
+      start(request: AIChatRequest): Promise<AIChatStartResult>
+      cancel(requestId: string): Promise<void>
+      /** All chunks for all requests; filter by requestId. Returns an unsubscribe function. */
+      onEvent(callback: (envelope: AIStreamEnvelope) => void): () => void
+    }
+    /** Non-streaming generation for tools, analysis and role tasks. */
+    generate(request: AIChatRequest): Promise<AIGenerateResult>
+    /** Structured, Zod-validated project analysis. */
+    analyze(request: AIAnalyzeRequest): Promise<AIAnalyzeResult>
+    /** Structured character report for the role-analysis page. */
+    roleReport(request: AIRoleReportRequest): Promise<AIRoleReportResult>
+  }
+  cloud: {
+    status(): Promise<CloudStatus>
+    configure(input: CloudConfigInput): Promise<CloudStatus>
+    login(input: CloudLoginInput): Promise<CloudStatus>
+    register(input: CloudRegisterInput): Promise<CloudStatus>
+    registerCode(email: string): Promise<CloudActionResult>
+    logout(): Promise<CloudStatus>
+    sync(): Promise<CloudSyncResult>
+    resolveConflict(cloudId: string, resolution: 'cloud' | 'local'): Promise<CloudSyncResult>
+    uploadSettings(): Promise<CloudSettingsResult>
+    downloadSettings(): Promise<CloudSettingsResult>
+    /** All cloud status changes. Returns an unsubscribe function. */
+    onEvent(callback: (status: CloudStatus) => void): () => void
+  }
   backups: {
     list(): Promise<BackupInfo[]>
     status(): Promise<BackupStatus>
     create(): Promise<BackupInfo>
     remove(name: string): Promise<void>
+    removeMany(names: string[]): Promise<void>
     /** Creates a safety backup, replaces the database and restarts the app. */
     restore(name: string): Promise<void>
     openFolder(): Promise<void>

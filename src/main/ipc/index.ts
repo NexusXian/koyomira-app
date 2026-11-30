@@ -66,14 +66,63 @@ import { exportSnippetsToFile, importSnippetsFromFile } from '../snippetFile'
 import { exportScriptToFile } from '../scriptExport'
 import { getSettings, updateSettings } from '../settings'
 import { listSystemFonts } from '../fonts'
+import { cancelChat, startChat } from '../ai/chat'
+import { toAIError } from '../ai/errors'
+import { analyzeProject } from '../ai/analysis'
+import { roleReport } from '../ai/role'
+import { generate as generateAI } from '../ai/service'
+import {
+  addModel,
+  createProvider,
+  discoverProviderModels,
+  findModel,
+  getProvider,
+  listFeatureConfigs,
+  listModels,
+  listProviders,
+  removeFeatureConfig,
+  removeModel,
+  removeProvider,
+  setFeatureConfig,
+  setProviderCredential,
+  testProvider,
+  updateModel,
+  updateProvider
+} from '../ai/providers'
+import {
+  parseAnalyzeRequest,
+  parseChatRequest,
+  parseFeatureInput,
+  parseFeatureKey,
+  parseId,
+  parseModelInput,
+  parseModelPatch,
+  parseProviderInput,
+  parseProviderPatch,
+  parseRoleReportRequest
+} from '../ai/schemas'
 import {
   createManualBackup,
   getBackupStatus,
   listBackups,
   openBackupsFolder,
   removeBackup,
+  removeBackups,
   restoreBackup
 } from '../backup'
+import {
+  cloudConfigure,
+  cloudLogin,
+  cloudLogout,
+  cloudRegister,
+  cloudRegisterCode,
+  cloudSync,
+  downloadCloudSettings,
+  getCloudStatus,
+  noteLocalProjectDeleted,
+  resolveCloudConflict,
+  uploadCloudSettings
+} from '../cloud/sync'
 import {
   KINDS,
   OUTLINE_MAX_LENGTH,
@@ -133,7 +182,11 @@ export function registerIpc(
       description: optStr(o.description, 'description', 5000)
     })
   })
-  ipcMain.handle(IPC.projectRemove, (_e, projectId: unknown) => removeProject(id(projectId)))
+  ipcMain.handle(IPC.projectRemove, (_e, projectId: unknown) => {
+    const project = id(projectId)
+    noteLocalProjectDeleted(project)
+    return removeProject(project)
+  })
   ipcMain.handle(IPC.projectExport, (e, projectId: unknown) =>
     exportProjectToFile(BrowserWindow.fromWebContents(e.sender), id(projectId))
   )
@@ -188,10 +241,97 @@ export function registerIpc(
   })
   ipcMain.handle(IPC.fontsList, (_e, refresh: unknown) => listSystemFonts(refresh === true))
 
+  ipcMain.handle(IPC.aiProviderList, () => listProviders())
+  ipcMain.handle(IPC.aiProviderCreate, (_e, input: unknown) =>
+    createProvider(parseProviderInput(input))
+  )
+  ipcMain.handle(IPC.aiProviderUpdate, (_e, id: unknown, patch: unknown) =>
+    updateProvider(parseId(id, 'providerId'), parseProviderPatch(patch))
+  )
+  ipcMain.handle(IPC.aiProviderRemove, (_e, id: unknown) =>
+    removeProvider(parseId(id, 'providerId'))
+  )
+  ipcMain.handle(IPC.aiProviderTest, (_e, id: unknown) => testProvider(parseId(id, 'providerId')))
+  ipcMain.handle(IPC.aiProviderDiscover, (_e, id: unknown) =>
+    discoverProviderModels(parseId(id, 'providerId'))
+  )
+
+  ipcMain.handle(IPC.aiCredentialSet, (_e, id: unknown, apiKey: unknown) => {
+    setProviderCredential(parseId(id, 'providerId'), str(apiKey, 'apiKey', 8192))
+  })
+  ipcMain.handle(
+    IPC.aiCredentialHas,
+    (_e, id: unknown) => getProvider(parseId(id, 'providerId')).hasCredential
+  )
+  ipcMain.handle(IPC.aiCredentialClear, (_e, id: unknown) => {
+    setProviderCredential(parseId(id, 'providerId'), null)
+  })
+
+  ipcMain.handle(IPC.aiModelList, (_e, providerId: unknown) =>
+    listModels(providerId === undefined ? undefined : parseId(providerId, 'providerId'))
+  )
+  ipcMain.handle(IPC.aiModelAdd, (_e, providerId: unknown, input: unknown) =>
+    addModel(parseId(providerId, 'providerId'), parseModelInput(input))
+  )
+  ipcMain.handle(IPC.aiModelUpdate, (_e, id: unknown, patch: unknown) =>
+    updateModel(parseId(id, 'modelId'), parseModelPatch(patch))
+  )
+  ipcMain.handle(IPC.aiModelRemove, (_e, id: unknown) => removeModel(parseId(id, 'modelId')))
+
+  ipcMain.handle(IPC.aiFeatureList, () => listFeatureConfigs())
+  ipcMain.handle(IPC.aiFeatureSet, (_e, feature: unknown, input: unknown) => {
+    const key = parseFeatureKey(feature)
+    const value = parseFeatureInput(input)
+    if (value.providerId) getProvider(value.providerId)
+    if (value.providerId && value.modelId && !findModel(value.providerId, value.modelId)) {
+      throw new Error('The selected AI model is not available.')
+    }
+    return setFeatureConfig(key, value.providerId, value.modelId, value.parameters)
+  })
+  ipcMain.handle(IPC.aiFeatureClear, (_e, feature: unknown) =>
+    removeFeatureConfig(parseFeatureKey(feature))
+  )
+
+  ipcMain.handle(IPC.aiChatStart, (e, request: unknown) => {
+    try {
+      return startChat(e.sender, parseChatRequest(request))
+    } catch (error) {
+      return { ok: false, error: toAIError(error, 'INVALID_RESPONSE') }
+    }
+  })
+  ipcMain.handle(IPC.aiChatCancel, (e, requestId: unknown) =>
+    cancelChat(e.sender.id, str(requestId, 'requestId', 200))
+  )
+  ipcMain.handle(IPC.aiGenerate, async (_e, request: unknown) => {
+    try {
+      const response = await generateAI(parseChatRequest(request))
+      return { ok: true, ...response }
+    } catch (error) {
+      return { ok: false, error: toAIError(error) }
+    }
+  })
+  ipcMain.handle(IPC.aiAnalyze, async (_e, request: unknown) => {
+    try {
+      return { ok: true, findings: await analyzeProject(parseAnalyzeRequest(request)) }
+    } catch (error) {
+      return { ok: false, error: toAIError(error) }
+    }
+  })
+  ipcMain.handle(IPC.aiRoleReport, async (_e, request: unknown) => {
+    try {
+      return { ok: true, report: await roleReport(parseRoleReportRequest(request)) }
+    } catch (error) {
+      return { ok: false, error: toAIError(error) }
+    }
+  })
+
   ipcMain.handle(IPC.backupList, () => listBackups())
   ipcMain.handle(IPC.backupStatus, () => getBackupStatus())
   ipcMain.handle(IPC.backupCreate, () => createManualBackup())
   ipcMain.handle(IPC.backupRemove, (_e, name: unknown) => removeBackup(backupName(name, 'name')))
+  ipcMain.handle(IPC.backupRemoveMany, (_e, names: unknown) =>
+    removeBackups(arr(names, 'names').map((name) => backupName(name, 'name')))
+  )
   ipcMain.handle(IPC.backupRestore, (e, name: unknown) =>
     restoreBackup(e.sender, backupName(name, 'name'))
   )
@@ -350,4 +490,39 @@ export function registerIpc(
       parseExportOptions(options)
     )
   )
+
+  ipcMain.handle(IPC.cloudStatus, () => getCloudStatus())
+  ipcMain.handle(IPC.cloudConfigure, (_e, input: unknown) => {
+    const o = obj(input, 'input')
+    return cloudConfigure(str(o.baseUrl, 'baseUrl', 2048))
+  })
+  ipcMain.handle(IPC.cloudLogin, (_e, input: unknown) => {
+    const o = obj(input, 'input')
+    return cloudLogin({
+      baseUrl: str(o.baseUrl, 'baseUrl', 2048),
+      account: str(o.account, 'account', 254),
+      password: str(o.password, 'password', 255)
+    })
+  })
+  ipcMain.handle(IPC.cloudRegister, (_e, input: unknown) => {
+    const o = obj(input, 'input')
+    return cloudRegister({
+      baseUrl: str(o.baseUrl, 'baseUrl', 2048),
+      username: str(o.username, 'username', 50),
+      email: str(o.email, 'email', 254),
+      password: str(o.password, 'password', 72),
+      confirmPassword: str(o.confirmPassword, 'confirmPassword', 72),
+      code: str(o.code, 'code', 6)
+    })
+  })
+  ipcMain.handle(IPC.cloudRegisterCode, (_e, email: unknown) =>
+    cloudRegisterCode(str(email, 'email', 254))
+  )
+  ipcMain.handle(IPC.cloudLogout, () => cloudLogout())
+  ipcMain.handle(IPC.cloudSync, () => cloudSync())
+  ipcMain.handle(IPC.cloudResolveConflict, (_e, cloudId: unknown, resolution: unknown) =>
+    resolveCloudConflict(id(cloudId), oneOf(resolution, ['cloud', 'local'] as const, 'resolution'))
+  )
+  ipcMain.handle(IPC.cloudUploadSettings, () => uploadCloudSettings())
+  ipcMain.handle(IPC.cloudDownloadSettings, () => downloadCloudSettings())
 }

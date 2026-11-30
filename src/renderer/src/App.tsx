@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ChartColumn,
   Download,
+  Feather,
   FileDown,
   GitBranch,
   LayoutGrid,
@@ -45,6 +46,7 @@ import { TimelinePage } from './components/TimelinePage'
 import { LintPage } from './components/LintPage'
 import { BranchBar } from './branches/BranchBar'
 import { BranchManager } from './branches/BranchManager'
+import { AIWorkspacePage } from './ai/pages/AIWorkspacePage'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
 import { VariablePanel } from './components/VariablePanel'
@@ -65,6 +67,7 @@ import { stepUiScale } from '../../shared/settings'
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 const NAV: Array<{ page: Page; key: MessageKey; icon: LucideIcon }> = [
+  { page: 'ai', key: 'nav.ai', icon: Feather },
   { page: 'outline', key: 'outline.open', icon: ListTree },
   { page: 'flow', key: 'flow.open', icon: Workflow },
   { page: 'board', key: 'board.open', icon: LayoutGrid },
@@ -88,6 +91,7 @@ function App(): React.JSX.Element {
   const paletteSession = usePalette((s) => s.session)
   const viewport = useViewportWidth()
   const updateSettings = useSettings((s) => s.update)
+  const editorSurface = useSettings((s) => s.settings.editorSurface)
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
   const [exportOpen, setExportOpen] = useState(false)
@@ -205,7 +209,7 @@ function App(): React.JSX.Element {
           <ResizeHandle side="left" />
         </>
       )}
-      <div className="main-area">
+      <div className="main-area" data-surface={editorSurface}>
         {!focusMode && (
           <div className="main-toolbar" data-tour="main-toolbar">
             <button
@@ -292,6 +296,8 @@ function App(): React.JSX.Element {
             <SettingsPage onClose={toScript} />
           ) : !activeProjectId ? (
             <EmptyWorkspace onOpen={toScript} />
+          ) : page === 'ai' ? (
+            <AIWorkspacePage onOpenScene={toScript} />
           ) : page === 'outline' ? (
             <OutlinePage onClose={toScript} />
           ) : page === 'flow' ? (

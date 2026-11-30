@@ -3,6 +3,7 @@ import { translate, type MessageKey } from '../../../shared/messages'
 import {
   DEFAULT_SETTINGS,
   editorFontStack,
+  inkOn,
   type AppSettings,
   type SettingsPatch
 } from '../../../shared/settings'
@@ -16,6 +17,16 @@ interface SettingsState {
 function applyToDocument(settings: AppSettings): void {
   const root = document.documentElement
   root.lang = settings.language
+  root.dataset.palette = settings.colorPalette
+  root.dataset.density = settings.density
+  // A custom accent wins over the palette's; the tints derived from --accent follow.
+  if (settings.accentColor) {
+    root.style.setProperty('--accent', settings.accentColor)
+    root.style.setProperty('--on-accent', inkOn(settings.accentColor))
+  } else {
+    root.style.removeProperty('--accent')
+    root.style.removeProperty('--on-accent')
+  }
   root.style.setProperty('--editor-font-size', `${settings.editorFontSize}px`)
   root.style.setProperty('--editor-font-family', editorFontStack(settings.editorFont))
   root.style.setProperty('--editor-line-height', String(settings.editorLineHeight))

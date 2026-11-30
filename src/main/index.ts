@@ -12,6 +12,12 @@ import { markDirty, runAutoSnapshots, startAutoSnapshots, stopAutoSnapshots } fr
 import { startAutoBackup, stopAutoBackup, syncAutoBackupSettings } from './backup'
 import { listSystemFonts } from './fonts'
 
+// Keep the existing userData folder after the display name changed to Koyomira.
+if (app.getPath('userData') === join(app.getPath('appData'), app.name)) {
+  app.setPath('userData', join(app.getPath('appData'), 'koyomira-app'))
+}
+app.setName('Koyomira')
+
 const FLUSH_TIMEOUT_MS = 5000
 
 function createWindow(): void {

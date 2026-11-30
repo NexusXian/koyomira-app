@@ -1,0 +1,352 @@
+/* Design tokens. A palette block sets the seeds (backgrounds, ink, text, accent); the default
+   block also derives borders, hover tints and selection from them, for every palette.
+   <html data-palette> picks the palette, <html data-density> the spacing, and .main-area
+   [data-surface] the editor paper. The same attributes on the settings swatches preview them. */
+
+:root {
+  color-scheme: light dark;
+  --blur: saturate(180%) blur(24px);
+  --editor-font-size: 15px;
+  --editor-font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Segoe UI', sans-serif;
+  --branch-choice: #c46bd0;
+  --branch-jump: #e8743b;
+  --branch-set: #2f9e8f;
+  /* Workspace density: comfortable. */
+  --control-height: 32px;
+  --control-height-sm: calc(var(--control-height) - 2px);
+  --control-height-xs: calc(var(--control-height) - 4px);
+  --space-panel: 10px;
+  --space-item: 6px;
+}
+
+:root,
+[data-palette='default'] {
+  --bg-app: linear-gradient(135deg, #e9edf5 0%, #f3efe9 50%, #e8f0ee 100%);
+  --glass-sidebar: rgba(240, 242, 246, 0.62);
+  --glass-panel: rgba(255, 255, 255, 0.55);
+  --surface-editor: rgba(255, 255, 255, 0.86);
+  --surface-raised: rgba(255, 255, 255, 0.92);
+  --ink: #141821;
+  --text-1: #1f2329;
+  --text-2: #5b626d;
+  --text-3: #959ba5;
+  --palette-accent: #3f7fe0;
+  --danger: #d9534f;
+  --warn: #c7952c;
+  --success: #2f8a4d;
+  --shadow: 0 12px 40px rgba(20, 24, 33, 0.16);
+  /* A custom accent color overrides --accent inline. */
+  --accent: var(--palette-accent);
+  --on-accent: #fff;
+  --border: color-mix(in srgb, var(--ink) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--ink) 14%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --active: color-mix(in srgb, var(--ink) 9%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root,
+  [data-palette='default'] {
+    --bg-app: linear-gradient(135deg, #1a1d24 0%, #1f1b24 50%, #17201f 100%);
+    --glass-sidebar: rgba(32, 34, 40, 0.58);
+    --glass-panel: rgba(38, 40, 47, 0.5);
+    --surface-editor: rgba(28, 30, 35, 0.86);
+    --surface-raised: rgba(44, 46, 54, 0.94);
+    --ink: #ffffff;
+    --text-1: #e4e6ea;
+    --text-2: #a3a8b2;
+    --text-3: #6d727c;
+    --palette-accent: #6ea2f0;
+    --success: #6cc98a;
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    --border: color-mix(in srgb, var(--ink) 7%, transparent);
+    --border-strong: color-mix(in srgb, var(--ink) 13%, transparent);
+    --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+    --selection: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
+/* Palettes */
+
+[data-palette='cream'] {
+  --bg-app: linear-gradient(135deg, #f3ead9 0%, #f7f1e6 50%, #efe6d8 100%);
+  --glass-sidebar: rgba(246, 238, 224, 0.62);
+  --glass-panel: rgba(255, 250, 242, 0.55);
+  --surface-editor: rgba(255, 252, 246, 0.86);
+  --surface-raised: rgba(255, 253, 249, 0.92);
+  --ink: #3d2f22;
+  --text-1: #2f261c;
+  --text-2: #6b5d4e;
+  --text-3: #a0937f;
+  --palette-accent: #a3744b;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='cream'] {
+    --bg-app: linear-gradient(135deg, #1f1a16 0%, #241e1a 50%, #1c1917 100%);
+    --glass-sidebar: rgba(40, 34, 30, 0.58);
+    --glass-panel: rgba(48, 41, 36, 0.5);
+    --surface-editor: rgba(32, 28, 25, 0.86);
+    --surface-raised: rgba(52, 45, 40, 0.94);
+    --ink: #f3ece2;
+    --text-1: #ece4d8;
+    --text-2: #b3a593;
+    --text-3: #7d7265;
+    --palette-accent: #d2a378;
+  }
+}
+
+[data-palette='sage'] {
+  --bg-app: linear-gradient(135deg, #e3ebe3 0%, #eef1ea 50%, #e4ece9 100%);
+  --glass-sidebar: rgba(236, 241, 234, 0.62);
+  --glass-panel: rgba(250, 252, 248, 0.55);
+  --surface-editor: rgba(251, 252, 249, 0.86);
+  --surface-raised: rgba(255, 255, 253, 0.92);
+  --ink: #243028;
+  --text-1: #232b26;
+  --text-2: #5b675f;
+  --text-3: #8f9a92;
+  --palette-accent: #4f8266;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='sage'] {
+    --bg-app: linear-gradient(135deg, #1a1f1c 0%, #1e221f 50%, #18201f 100%);
+    --glass-sidebar: rgba(34, 40, 37, 0.58);
+    --glass-panel: rgba(40, 47, 43, 0.5);
+    --surface-editor: rgba(28, 33, 30, 0.86);
+    --surface-raised: rgba(45, 52, 48, 0.94);
+    --ink: #e6ece7;
+    --text-1: #e2e8e3;
+    --text-2: #a4afa7;
+    --text-3: #6e7872;
+    --palette-accent: #7fb598;
+  }
+}
+
+[data-palette='rose'] {
+  --bg-app: linear-gradient(135deg, #f1e2e6 0%, #f7eeec 50%, #f0e6e8 100%);
+  --glass-sidebar: rgba(246, 235, 238, 0.62);
+  --glass-panel: rgba(255, 248, 249, 0.55);
+  --surface-editor: rgba(255, 251, 252, 0.86);
+  --surface-raised: rgba(255, 253, 253, 0.92);
+  --ink: #3a2630;
+  --text-1: #2f2228;
+  --text-2: #6d5a62;
+  --text-3: #a18e96;
+  --palette-accent: #b95573;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='rose'] {
+    --bg-app: linear-gradient(135deg, #221a1e 0%, #261d21 50%, #1f1a1e 100%);
+    --glass-sidebar: rgba(42, 33, 38, 0.58);
+    --glass-panel: rgba(50, 40, 46, 0.5);
+    --surface-editor: rgba(34, 28, 32, 0.86);
+    --surface-raised: rgba(54, 44, 50, 0.94);
+    --ink: #f2e6ea;
+    --text-1: #ebe0e4;
+    --text-2: #b39ea6;
+    --text-3: #7c6d73;
+    --palette-accent: #e08aa5;
+  }
+}
+
+[data-palette='ocean'] {
+  --bg-app: linear-gradient(135deg, #dde8f0 0%, #e9f0f4 50%, #dfeaec 100%);
+  --glass-sidebar: rgba(232, 239, 244, 0.62);
+  --glass-panel: rgba(248, 251, 253, 0.55);
+  --surface-editor: rgba(249, 251, 253, 0.86);
+  --surface-raised: rgba(252, 254, 255, 0.92);
+  --ink: #1c2a38;
+  --text-1: #1f2a35;
+  --text-2: #566574;
+  --text-3: #8b98a6;
+  --palette-accent: #2a7ea3;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='ocean'] {
+    --bg-app: linear-gradient(135deg, #171d25 0%, #1a2029 50%, #152024 100%);
+    --glass-sidebar: rgba(30, 37, 46, 0.58);
+    --glass-panel: rgba(36, 43, 53, 0.5);
+    --surface-editor: rgba(25, 31, 39, 0.86);
+    --surface-raised: rgba(41, 49, 60, 0.94);
+    --ink: #e4ebf2;
+    --text-1: #e0e7ee;
+    --text-2: #9fadb9;
+    --text-3: #687582;
+    --palette-accent: #6bb6d6;
+  }
+}
+
+[data-palette='lavender'] {
+  --bg-app: linear-gradient(135deg, #e6e2f0 0%, #f0edf5 50%, #e7e5f0 100%);
+  --glass-sidebar: rgba(236, 233, 243, 0.62);
+  --glass-panel: rgba(251, 249, 254, 0.55);
+  --surface-editor: rgba(252, 251, 254, 0.86);
+  --surface-raised: rgba(255, 254, 255, 0.92);
+  --ink: #2a2438;
+  --text-1: #27222f;
+  --text-2: #625b70;
+  --text-3: #968fa3;
+  --palette-accent: #7a62c9;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='lavender'] {
+    --bg-app: linear-gradient(135deg, #1d1a24 0%, #221e2a 50%, #1c1a23 100%);
+    --glass-sidebar: rgba(36, 32, 45, 0.58);
+    --glass-panel: rgba(43, 38, 54, 0.5);
+    --surface-editor: rgba(30, 27, 37, 0.86);
+    --surface-raised: rgba(49, 44, 60, 0.94);
+    --ink: #ebe8f2;
+    --text-1: #e7e4ee;
+    --text-2: #aba5b8;
+    --text-3: #736d80;
+    --palette-accent: #a894ec;
+  }
+}
+
+[data-palette='midnight'] {
+  --bg-app: linear-gradient(135deg, #dfe3ea 0%, #e6e8ee 50%, #dde2ea 100%);
+  --glass-sidebar: rgba(228, 232, 239, 0.62);
+  --glass-panel: rgba(244, 246, 250, 0.55);
+  --surface-editor: rgba(245, 247, 250, 0.86);
+  --surface-raised: rgba(250, 251, 253, 0.92);
+  --ink: #15192a;
+  --text-1: #1b1f2b;
+  --text-2: #545b6b;
+  --text-3: #888f9d;
+  --palette-accent: #3f5fb5;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='midnight'] {
+    --bg-app: linear-gradient(135deg, #12141c 0%, #14161f 50%, #10131b 100%);
+    --glass-sidebar: rgba(24, 27, 37, 0.58);
+    --glass-panel: rgba(30, 33, 45, 0.5);
+    --surface-editor: rgba(19, 21, 29, 0.86);
+    --surface-raised: rgba(35, 38, 50, 0.94);
+    --ink: #e2e5ee;
+    --text-1: #dde0e9;
+    --text-2: #9aa0af;
+    --text-3: #636a7a;
+    --palette-accent: #7c93e8;
+  }
+}
+
+[data-palette='ink'] {
+  --bg-app: linear-gradient(135deg, #e4e3dd 0%, #ebeae4 50%, #e1e5df 100%);
+  --glass-sidebar: rgba(232, 231, 224, 0.62);
+  --glass-panel: rgba(248, 247, 243, 0.55);
+  --surface-editor: rgba(249, 248, 244, 0.86);
+  --surface-raised: rgba(252, 251, 248, 0.92);
+  --ink: #23261f;
+  --text-1: #20231d;
+  --text-2: #5b5f55;
+  --text-3: #8f9389;
+  --palette-accent: #3d7a5a;
+}
+@media (prefers-color-scheme: dark) {
+  [data-palette='ink'] {
+    --bg-app: linear-gradient(135deg, #171a17 0%, #1b1e1b 50%, #151a18 100%);
+    --glass-sidebar: rgba(30, 34, 31, 0.58);
+    --glass-panel: rgba(37, 41, 38, 0.5);
+    --surface-editor: rgba(25, 28, 26, 0.86);
+    --surface-raised: rgba(42, 46, 43, 0.94);
+    --ink: #e5e8e3;
+    --text-1: #e1e4df;
+    --text-2: #a3a89f;
+    --text-3: #6c716a;
+    --palette-accent: #78b894;
+  }
+}
+
+/* Editor paper: opaque writing surfaces, with text and control colors that suit each one. */
+
+[data-surface='paper-white'] {
+  color-scheme: light;
+  --surface-editor: #ffffff;
+  --surface-raised: #ffffff;
+  --glass-panel: rgba(20, 24, 33, 0.03);
+  --text-1: #1a1d23;
+  --text-2: #5a6068;
+  --text-3: #9aa0a8;
+  --hover: rgba(20, 24, 33, 0.045);
+  --active: rgba(20, 24, 33, 0.085);
+  --border: rgba(20, 24, 33, 0.09);
+  --border-strong: rgba(20, 24, 33, 0.16);
+  --selection: color-mix(in srgb, var(--accent) 28%, transparent);
+  --success: #2f8a4d;
+  --shadow: 0 12px 40px rgba(20, 24, 33, 0.14);
+}
+
+[data-surface='paper-warm'] {
+  color-scheme: light;
+  --surface-editor: #faf6ee;
+  --surface-raised: #fffdf8;
+  --glass-panel: rgba(74, 58, 42, 0.045);
+  --text-1: #33291d;
+  --text-2: #6a5d4e;
+  --text-3: #a3968a;
+  --hover: rgba(74, 58, 42, 0.05);
+  --active: rgba(74, 58, 42, 0.09);
+  --border: rgba(74, 58, 42, 0.1);
+  --border-strong: rgba(74, 58, 42, 0.18);
+  --selection: color-mix(in srgb, var(--accent) 28%, transparent);
+  --success: #2f8a4d;
+  --shadow: 0 12px 40px rgba(74, 58, 42, 0.14);
+}
+
+[data-surface='paper-gray'] {
+  color-scheme: light;
+  --surface-editor: #ececea;
+  --surface-raised: #f7f7f6;
+  --glass-panel: rgba(30, 32, 36, 0.04);
+  --text-1: #26282c;
+  --text-2: #5f636a;
+  --text-3: #9498a0;
+  --hover: rgba(30, 32, 36, 0.05);
+  --active: rgba(30, 32, 36, 0.09);
+  --border: rgba(30, 32, 36, 0.09);
+  --border-strong: rgba(30, 32, 36, 0.16);
+  --selection: color-mix(in srgb, var(--accent) 28%, transparent);
+  --success: #2f8a4d;
+  --shadow: 0 12px 40px rgba(30, 32, 36, 0.14);
+}
+
+[data-surface='paper-dark'] {
+  color-scheme: dark;
+  --surface-editor: #1e1f23;
+  --surface-raised: #2a2c31;
+  --glass-panel: rgba(255, 255, 255, 0.045);
+  --text-1: #d8dade;
+  --text-2: #9ea3ac;
+  --text-3: #6c717a;
+  --hover: rgba(255, 255, 255, 0.05);
+  --active: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --accent-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --selection: color-mix(in srgb, var(--accent) 45%, transparent);
+  --success: #6cc98a;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* Character colors are usually picked for a light page; lift them on the dark paper. */
+[data-surface='paper-dark'] .speaker-btn:not(.none):not(.narration) {
+  color: color-mix(in srgb, var(--char-color, var(--text-1)) 70%, #fff);
+}
+
+/* Workspace density */
+
+:root[data-density='compact'] {
+  --control-height: 28px;
+  --space-panel: 6px;
+  --space-item: 3px;
+}
+
+:root[data-density='spacious'] {
+  --control-height: 38px;
+  --space-panel: 16px;
+  --space-item: 10px;
+}

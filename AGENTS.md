@@ -1,6 +1,6 @@
 # Koyomira
 
-Local-only visual-novel script editor. Electron + React 19 + TypeScript, built with electron-vite, pnpm. No AI, no cloud sync in v0.1.
+Local-only visual-novel script editor. Electron + React 19 + TypeScript, built with electron-vite, pnpm. AI features use user-configured providers and run in the main process; there is no cloud sync.
 
 ## Commands
 
@@ -12,11 +12,12 @@ Local-only visual-novel script editor. Electron + React 19 + TypeScript, built w
 ## Layout and wiring
 
 - `src/main/`: Electron main process. `db/` is SQLite, `services/` is the data logic, `ipc/index.ts` registers every handler, and `settings.ts` stores settings.
+- `src/main/ai/`: provider adapters, model discovery, credential vault, context builder, prompts and the unified AI Service. API keys never cross into the renderer.
 - `src/preload/index.ts`: exposes `window.api` only, typed by `KoyomiraApi`. The window uses `sandbox: true` + `contextIsolation`, so the renderer has no `require`.
 - `src/shared/`: imported by both processes, and only through relative paths (`../../../shared/...` from the renderer). It holds the types, the IPC channel names and the `KoyomiraApi` interface in `api.ts`, the i18n strings in `messages.ts`, and `wordCount.ts`.
-- `src/renderer/src/`: React UI. State lives in zustand stores in `stores/`; `workspace.ts` is the main one.
+- `src/renderer/src/`: React UI. State lives in zustand stores in `stores/`; `workspace.ts` is the main one. AI UI lives in `src/renderer/src/ai/`.
 - Adding an IPC call means editing four places: the channel and interface in `shared/api.ts`, the bridge in `preload/index.ts`, the handler in `main/ipc/index.ts`, then the store action.
-- IPC handlers must check renderer input with the helpers in `main/services/validate.ts` before it reaches SQL.
+- IPC handlers must check renderer input with the helpers in `main/services/validate.ts` before it reaches SQL. AI IPC payloads use the Zod schemas in `main/ai/schemas.ts`.
 
 ## Data
 
@@ -31,7 +32,7 @@ Local-only visual-novel script editor. Electron + React 19 + TypeScript, built w
 
 - All UI text goes through `useT()` / `t()` with keys in `src/shared/messages.ts`. Add every key to `zh` (the source of the key type) and to `en` and `ja`; `typecheck` fails if one is missing. Don't hard-code UI strings.
 - `window.prompt()` throws in Electron. Use `askText()` from `stores/prompt.ts`. `window.confirm` works.
-- Styling is plain CSS in `src/renderer/src/assets/main.css`, using CSS variables for light and dark. On macOS the window uses `vibrancy` with a transparent background (`.platform-darwin`), so frosted-glass panels need semi-transparent backgrounds.
+- Styling is plain CSS: design tokens (palettes, editor paper, density, light and dark) live in `src/renderer/src/assets/theme.css`, everything else in `main.css` next to it. A palette block sets the seeds and the default block derives borders, hover tints and selection from them. On macOS the window uses `vibrancy` with a transparent background (`.platform-darwin`), so frosted-glass panels need semi-transparent backgrounds.
 
 ## Native module gotcha
 

@@ -35,10 +35,13 @@ function assertUniqueName(projectId: string, name: string, exceptId?: string): v
 
 const storedDefault = (input: VariableInput): number => Number(input.defaultValue)
 
-export function createVariable(projectId: string, input: VariableInput): Variable {
+export function createVariable(
+  projectId: string,
+  input: VariableInput,
+  id: string = randomUUID()
+): Variable {
   const db = getDb()
   assertUniqueName(projectId, input.name)
-  const id = randomUUID()
   const now = Date.now()
   db.transaction(() => {
     const { next } = db

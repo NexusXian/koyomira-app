@@ -17,6 +17,7 @@ interface BackupState {
   load(): Promise<void>
   create(): Promise<void>
   remove(name: string): Promise<void>
+  removeMany(names: string[]): Promise<void>
   restore(name: string): Promise<void>
   openFolder(): Promise<void>
 }
@@ -56,10 +57,12 @@ export const useBackups = create<BackupState>((set, get) => ({
     }
   },
 
-  remove: async (name) => {
+  remove: async (name) => get().removeMany([name]),
+
+  removeMany: async (names) => {
     set({ working: true, error: null })
     try {
-      await window.api.backups.remove(name)
+      await window.api.backups.removeMany(names)
       await get().load()
     } catch (err) {
       console.error('[backups]', err)

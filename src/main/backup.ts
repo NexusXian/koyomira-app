@@ -22,6 +22,7 @@ let initialTimer: NodeJS.Timeout | null = null
 let busy = false
 let autoWasEnabled = false
 let scheduledInterval: number | null = null
+let scheduledRetention: number | null = null
 
 function backupsDir(): string {
   return join(app.getPath('userData'), 'backups')
@@ -85,18 +86,28 @@ function acquire(): void {
 export async function createManualBackup(): Promise<BackupInfo> {
   acquire()
   try {
-    return await writeBackup('manual')
+    const backup = await writeBackup('manual')
+    pruneBackups()
+    return backup
   } finally {
     busy = false
   }
 }
 
 export function removeBackup(name: string): void {
+  removeBackups([name])
+}
+
+export function removeBackups(names: string[]): void {
   acquire()
   try {
-    const backup = listBackups().find((item) => item.name === name)
-    if (!backup) throw new Error(`Backup not found: ${name}`)
-    unlinkSync(join(backupsDir(), backup.name))
+    const unique = [...new Set(names)]
+    const dir = backupsDir()
+    const existing = new Set(listBackups().map((backup) => backup.name))
+    for (const name of unique) {
+      if (!existing.has(name)) throw new Error(`Backup not found: ${name}`)
+    }
+    for (const name of unique) unlinkSync(join(dir, name))
   } finally {
     busy = false
   }
@@ -110,10 +121,10 @@ function removeFile(file: string): void {
   }
 }
 
-function pruneAutoBackups(): void {
+function pruneBackups(): void {
   const retention = getSettings().autoBackup.retentionCount
-  const autos = listBackups().filter((backup) => backup.kind === 'auto')
-  for (const backup of autos.slice(retention)) {
+  const automatic = listBackups().filter((backup) => backup.kind !== 'manual')
+  for (const backup of automatic.slice(retention)) {
     try {
       unlinkSync(join(backupsDir(), backup.name))
     } catch (err) {
@@ -198,6 +209,7 @@ export async function restoreBackup(contents: WebContents, name: string): Promis
       throw err
     }
 
+    pruneBackups()
     restarted = true
     setTimeout(() => {
       app.relaunch()
@@ -225,7 +237,7 @@ async function runAutoBackup(): Promise<void> {
   busy = true
   try {
     await writeBackup('auto')
-    pruneAutoBackups()
+    pruneBackups()
   } catch (err) {
     console.error('[backup]', err)
   } finally {
@@ -238,6 +250,7 @@ function schedule(runInitial: boolean): void {
   const { autoBackup } = getSettings()
   autoWasEnabled = autoBackup.enabled
   scheduledInterval = autoBackup.enabled ? autoBackup.intervalMinutes : null
+  scheduledRetention = autoBackup.retentionCount
   if (!autoBackup.enabled) return
   timer = setInterval(() => void runAutoBackup(), autoBackup.intervalMinutes * 60_000)
   if (runInitial) initialTimer = setTimeout(() => void runAutoBackup(), INITIAL_DELAY_MS)
@@ -250,8 +263,14 @@ export function startAutoBackup(): void {
 /** Reschedules after a settings change; runs a delayed first backup when enabled again. */
 export function syncAutoBackupSettings(): void {
   const wasEnabled = autoWasEnabled
-  const { enabled, intervalMinutes } = getSettings().autoBackup
-  if (enabled === wasEnabled && (!enabled || intervalMinutes === scheduledInterval)) return
+  const { enabled, intervalMinutes, retentionCount } = getSettings().autoBackup
+  if (enabled === wasEnabled && (!enabled || intervalMinutes === scheduledInterval)) {
+    if (retentionCount !== scheduledRetention) {
+      scheduledRetention = retentionCount
+      if (!busy) pruneBackups()
+    }
+    return
+  }
   schedule(enabled && !wasEnabled)
 }
 

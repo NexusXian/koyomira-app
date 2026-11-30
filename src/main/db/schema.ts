@@ -300,5 +300,96 @@ export const migrations: string[] = [
   );
   CREATE UNIQUE INDEX idx_branch_scene_unique
   ON script_branch_scenes(branch_id, chapter_id);
+  `,
+  `
+  CREATE TABLE ai_providers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    protocol TEXT NOT NULL CHECK (protocol IN ('openai-compatible', 'openai', 'anthropic', 'custom')),
+    base_url TEXT NOT NULL,
+    credential_id TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    last_error TEXT,
+    last_tested_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE ai_models (
+    id TEXT PRIMARY KEY,
+    provider_id TEXT NOT NULL REFERENCES ai_providers(id) ON DELETE CASCADE,
+    model_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('remote', 'manual')),
+    capabilities TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    UNIQUE(provider_id, model_id)
+  );
+  CREATE INDEX idx_ai_models_provider ON ai_models(provider_id, enabled);
+
+  CREATE TABLE ai_feature_configs (
+    id TEXT PRIMARY KEY,
+    feature_key TEXT NOT NULL UNIQUE,
+    provider_id TEXT REFERENCES ai_providers(id) ON DELETE SET NULL,
+    model_id TEXT,
+    parameters TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE ai_conversations (
+    id TEXT PRIMARY KEY,
+    project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    context_config TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_ai_conversations_project ON ai_conversations(project_id, updated_at);
+
+  CREATE TABLE ai_messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('system', 'user', 'assistant')),
+    content TEXT NOT NULL,
+    metadata TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+
+  CREATE TABLE ai_results (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    task_type TEXT NOT NULL,
+    target_id TEXT,
+    original_content TEXT,
+    generated_content TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected', 'saved-as-draft')),
+    metadata TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_ai_results_project ON ai_results(project_id, created_at);
+  `,
+  `
+  CREATE TABLE cloud_projects (
+    cloud_id TEXT PRIMARY KEY,
+    local_id TEXT,
+    revision INTEGER NOT NULL DEFAULT 0,
+    hash TEXT NOT NULL DEFAULT '',
+    synced_at INTEGER NOT NULL DEFAULT 0,
+    deleted INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_cloud_projects_local ON cloud_projects(local_id);
   `
 ]

@@ -13,7 +13,7 @@ import {
 import type { BackupInfo } from '../../../shared/api'
 import {
   BACKUP_INTERVALS,
-  BACKUP_RETENTIONS,
+  BACKUP_RETENTION,
   type BackupSettings as BackupOptions
 } from '../../../shared/settings'
 import { useBackups } from '../stores/backups'
@@ -45,9 +45,12 @@ export function BackupSettings(): React.JSX.Element {
   const load = useBackups((s) => s.load)
   const create = useBackups((s) => s.create)
   const remove = useBackups((s) => s.remove)
+  const removeMany = useBackups((s) => s.removeMany)
   const restore = useBackups((s) => s.restore)
   const openFolder = useBackups((s) => s.openFolder)
   const [confirming, setConfirming] = useState<BackupInfo | null>(null)
+  const [selected, setSelected] = useState<string[]>([])
+  const [retention, setRetention] = useState(String(autoBackup.retentionCount))
 
   useEffect(() => {
     void load()
@@ -55,6 +58,15 @@ export function BackupSettings(): React.JSX.Element {
 
   const setBackup = (patch: Partial<BackupOptions>): void => {
     void updateSettings({ autoBackup: { ...autoBackup, ...patch } })
+  }
+
+  const commitRetention = (raw: string): void => {
+    const parsed = raw.trim() === '' ? NaN : Number(raw)
+    const count = Number.isFinite(parsed)
+      ? Math.min(BACKUP_RETENTION.max, Math.max(BACKUP_RETENTION.min, Math.round(parsed)))
+      : autoBackup.retentionCount
+    setRetention(String(count))
+    if (count !== autoBackup.retentionCount) setBackup({ retentionCount: count })
   }
 
   const time = (ms: number): string =>
@@ -67,6 +79,22 @@ export function BackupSettings(): React.JSX.Element {
     })
 
   const busy = working || restoring !== null
+  const selectedNames = selected.filter((name) => backups.some((b) => b.name === name))
+  const allSelected = backups.length > 0 && selectedNames.length === backups.length
+
+  const toggle = (name: string): void =>
+    setSelected((current) =>
+      current.includes(name) ? current.filter((n) => n !== name) : [...current, name]
+    )
+
+  const toggleAll = (): void => setSelected(allSelected ? [] : backups.map((b) => b.name))
+
+  const removeSelected = (): void => {
+    if (!window.confirm(t('backup.confirmDeleteSelected', { n: selectedNames.length }))) return
+    const names = selectedNames
+    setSelected([])
+    void removeMany(names)
+  }
 
   return (
     <section className="settings-group">
@@ -117,17 +145,21 @@ export function BackupSettings(): React.JSX.Element {
           </label>
           <span className="settings-hint">{t('backup.retentionHint')}</span>
         </span>
-        <select
+        <input
           id="backup-retention"
-          value={autoBackup.retentionCount}
-          onChange={(e) => setBackup({ retentionCount: Number(e.target.value) })}
-        >
-          {BACKUP_RETENTIONS.map((count) => (
-            <option key={count} value={count}>
-              {t('backup.count', { n: count })}
-            </option>
-          ))}
-        </select>
+          className="backup-retention-input"
+          type="number"
+          min={BACKUP_RETENTION.min}
+          max={BACKUP_RETENTION.max}
+          step={1}
+          value={retention}
+          aria-label={t('backup.retention')}
+          onChange={(e) => setRetention(e.target.value)}
+          onBlur={(e) => commitRetention(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />
       </div>
 
       <div className="settings-row">
@@ -162,12 +194,39 @@ export function BackupSettings(): React.JSX.Element {
           <span>{t('backup.history')}</span>
           <span>{t('backup.count', { n: backups.length })}</span>
         </div>
+        {backups.length > 0 && (
+          <div className="backup-bulk">
+            <label className="backup-select-all">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                aria-label={t('backup.selectAll')}
+                onChange={toggleAll}
+              />
+              {t('backup.selectAll')}
+            </label>
+            <button
+              className="danger"
+              disabled={busy || selectedNames.length === 0}
+              onClick={removeSelected}
+            >
+              <Trash2 />
+              {t('backup.deleteSelected')}
+            </button>
+          </div>
+        )}
         {backups.length === 0 ? (
           <p className="muted">{loading ? t('backup.loading') : t('backup.empty')}</p>
         ) : (
           <ul>
             {backups.map((backup) => (
-              <li key={backup.name}>
+              <li key={backup.name} className={selected.includes(backup.name) ? 'selected' : ''}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(backup.name)}
+                  aria-label={t('backup.select')}
+                  onChange={() => toggle(backup.name)}
+                />
                 <span className={`badge ${backup.kind}`}>{t(KIND_KEY[backup.kind])}</span>
                 <span className="backup-time">{time(backup.createdAt)}</span>
                 <span className="backup-size">{formatSize(backup.size)}</span>
@@ -183,6 +242,7 @@ export function BackupSettings(): React.JSX.Element {
                     aria-label={t('backup.delete')}
                     onClick={() => {
                       if (window.confirm(t('backup.confirmDelete', { name: backup.name }))) {
+                        setSelected((current) => current.filter((name) => name !== backup.name))
                         void remove(backup.name)
                       }
                     }}

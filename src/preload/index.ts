@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type KoyomiraApi, type MenuCommand } from '../shared/api'
+import type { AIStreamEnvelope } from '../shared/ai'
+import type { CloudStatus } from '../shared/cloud'
 
 const api: KoyomiraApi = {
   platform: process.platform,
@@ -112,11 +114,70 @@ const api: KoyomiraApi = {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     update: (patch) => ipcRenderer.invoke(IPC.settingsUpdate, patch)
   },
+  ai: {
+    providers: {
+      list: () => ipcRenderer.invoke(IPC.aiProviderList),
+      create: (input) => ipcRenderer.invoke(IPC.aiProviderCreate, input),
+      update: (id, patch) => ipcRenderer.invoke(IPC.aiProviderUpdate, id, patch),
+      remove: (id) => ipcRenderer.invoke(IPC.aiProviderRemove, id),
+      test: (id) => ipcRenderer.invoke(IPC.aiProviderTest, id),
+      discoverModels: (id) => ipcRenderer.invoke(IPC.aiProviderDiscover, id)
+    },
+    credentials: {
+      set: (id, apiKey) => ipcRenderer.invoke(IPC.aiCredentialSet, id, apiKey),
+      has: (id) => ipcRenderer.invoke(IPC.aiCredentialHas, id),
+      clear: (id) => ipcRenderer.invoke(IPC.aiCredentialClear, id)
+    },
+    models: {
+      list: (providerId) => ipcRenderer.invoke(IPC.aiModelList, providerId),
+      add: (providerId, input) => ipcRenderer.invoke(IPC.aiModelAdd, providerId, input),
+      update: (id, patch) => ipcRenderer.invoke(IPC.aiModelUpdate, id, patch),
+      remove: (id) => ipcRenderer.invoke(IPC.aiModelRemove, id)
+    },
+    features: {
+      list: () => ipcRenderer.invoke(IPC.aiFeatureList),
+      set: (feature, input) => ipcRenderer.invoke(IPC.aiFeatureSet, feature, input),
+      clear: (feature) => ipcRenderer.invoke(IPC.aiFeatureClear, feature)
+    },
+    chat: {
+      start: (request) => ipcRenderer.invoke(IPC.aiChatStart, request),
+      cancel: (requestId) => ipcRenderer.invoke(IPC.aiChatCancel, requestId),
+      onEvent: (callback) => {
+        const listener = (_e: Electron.IpcRendererEvent, envelope: AIStreamEnvelope): void =>
+          callback(envelope)
+        ipcRenderer.on(IPC.aiStreamEvent, listener)
+        return () => ipcRenderer.removeListener(IPC.aiStreamEvent, listener)
+      }
+    },
+    generate: (request) => ipcRenderer.invoke(IPC.aiGenerate, request),
+    analyze: (request) => ipcRenderer.invoke(IPC.aiAnalyze, request),
+    roleReport: (request) => ipcRenderer.invoke(IPC.aiRoleReport, request)
+  },
+  cloud: {
+    status: () => ipcRenderer.invoke(IPC.cloudStatus),
+    configure: (input) => ipcRenderer.invoke(IPC.cloudConfigure, input),
+    login: (input) => ipcRenderer.invoke(IPC.cloudLogin, input),
+    register: (input) => ipcRenderer.invoke(IPC.cloudRegister, input),
+    registerCode: (email) => ipcRenderer.invoke(IPC.cloudRegisterCode, email),
+    logout: () => ipcRenderer.invoke(IPC.cloudLogout),
+    sync: () => ipcRenderer.invoke(IPC.cloudSync),
+    resolveConflict: (cloudId, resolution) =>
+      ipcRenderer.invoke(IPC.cloudResolveConflict, cloudId, resolution),
+    uploadSettings: () => ipcRenderer.invoke(IPC.cloudUploadSettings),
+    downloadSettings: () => ipcRenderer.invoke(IPC.cloudDownloadSettings),
+    onEvent: (callback) => {
+      const listener = (_e: Electron.IpcRendererEvent, status: CloudStatus): void =>
+        callback(status)
+      ipcRenderer.on(IPC.cloudEvent, listener)
+      return () => ipcRenderer.removeListener(IPC.cloudEvent, listener)
+    }
+  },
   backups: {
     list: () => ipcRenderer.invoke(IPC.backupList),
     status: () => ipcRenderer.invoke(IPC.backupStatus),
     create: () => ipcRenderer.invoke(IPC.backupCreate),
     remove: (name) => ipcRenderer.invoke(IPC.backupRemove, name),
+    removeMany: (names) => ipcRenderer.invoke(IPC.backupRemoveMany, names),
     restore: (name) => ipcRenderer.invoke(IPC.backupRestore, name),
     openFolder: () => ipcRenderer.invoke(IPC.backupOpenFolder)
   },

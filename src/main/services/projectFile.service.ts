@@ -163,6 +163,25 @@ export function exportProject(projectId: string): string {
 
 /** Imports as a new project; every ID is regenerated so the same file can be imported twice. */
 export function importProject(json: string): Project {
+  return importDocument(json)
+}
+
+/** Replaces an existing project with a synced document, keeping the project row's id. */
+export function importProjectInto(projectId: string, json: string): Project {
+  const db = getDb()
+  return db.transaction(() => {
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    return importDocument(json, { projectId, preserveIds: true })
+  })()
+}
+
+interface ImportOptions {
+  projectId?: string
+  /** Cloud documents keep their ids so every device exports the same project. */
+  preserveIds?: boolean
+}
+
+function importDocument(json: string, options: ImportOptions = {}): Project {
   let data: unknown
   try {
     data = JSON.parse(json)
@@ -242,12 +261,15 @@ export function importProject(json: string): Project {
 
   const db = getDb()
   return db.transaction(() => {
-    const project = createProject(projectInput)
+    const project = createProject(projectInput, options.projectId)
     if (goals.targetWords !== null || goals.dailyGoal !== null) updateProject(project.id, goals)
 
     const characterMap = new Map<string, string>()
     for (const c of characters) {
-      characterMap.set(c.id, createCharacter(project.id, c.input).id)
+      characterMap.set(
+        c.id,
+        createCharacter(project.id, c.input, options.preserveIds ? c.id : undefined).id
+      )
     }
 
     // Parents are created before children; siblings in their saved order.
@@ -257,12 +279,15 @@ export function importProject(json: string): Project {
         .filter((c) => c.parentId === oldParent)
         .sort((a, b) => a.orderIndex - b.orderIndex)
       for (const c of level) {
-        const created = createChapter({
-          projectId: project.id,
-          parentId: newParent,
-          kind: c.kind,
-          title: c.title
-        })
+        const created = createChapter(
+          {
+            projectId: project.id,
+            parentId: newParent,
+            kind: c.kind,
+            title: c.title
+          },
+          options.preserveIds ? c.id : undefined
+        )
         const isScene = c.kind === 'scene'
         if (
           c.summary !== undefined ||
@@ -300,7 +325,10 @@ export function importProject(json: string): Project {
 
     const variableMap = new Map<string, string>()
     for (const v of variables) {
-      variableMap.set(v.id, createVariable(project.id, v.input).id)
+      variableMap.set(
+        v.id,
+        createVariable(project.id, v.input, options.preserveIds ? v.id : undefined).id
+      )
     }
 
     for (const t of terms) createTerm(project.id, t)
@@ -337,7 +365,7 @@ export function importProject(json: string): Project {
       saveLines(
         chapterMap.get(oldId)!,
         lines.map((l) => {
-          const newId = randomUUID()
+          const newId = options.preserveIds ? l.id : randomUUID()
           lineMap.set(l.id, newId)
           return {
             ...l,

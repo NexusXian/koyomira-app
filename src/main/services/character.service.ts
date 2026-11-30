@@ -20,9 +20,12 @@ export function getCharacter(id: string): Character {
   return toCharacter(row)
 }
 
-export function createCharacter(projectId: string, input: CharacterInput): Character {
+export function createCharacter(
+  projectId: string,
+  input: CharacterInput,
+  id: string = randomUUID()
+): Character {
   const db = getDb()
-  const id = randomUUID()
   const now = Date.now()
   db.transaction(() => {
     const { next } = db

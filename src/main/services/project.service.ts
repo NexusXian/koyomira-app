@@ -17,9 +17,8 @@ export function getProject(id: string): Project {
   return toProject(row)
 }
 
-export function createProject(input: ProjectCreateInput): Project {
+export function createProject(input: ProjectCreateInput, id: string = randomUUID()): Project {
   const now = Date.now()
-  const id = randomUUID()
   getDb()
     .prepare(
       `INSERT INTO projects (id, title, subtitle, description, created_at, updated_at)

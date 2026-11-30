@@ -1,5 +1,5 @@
-appId: com.electron.app
-productName: koyomira-app
+appId: com.koyomira.app
+productName: Koyomira
 directories:
   buildResources: build
 files:
@@ -12,7 +12,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: koyomira-app
+  executableName: Koyomira
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}

@@ -1,6 +1,66 @@
+import { DEFAULT_AI_CONFIG, type AIConfig } from './ai'
+
 export type ThemeSetting = 'system' | 'light' | 'dark'
 export type Language = 'zh-CN' | 'en' | 'ja' | 'ru'
 export type EditorFont = 'system' | 'serif' | 'kai' | 'mono'
+/** Colors of the whole interface; each one comes in a light and a dark set. */
+export type ColorPalette =
+  'default' | 'cream' | 'sage' | 'rose' | 'ocean' | 'lavender' | 'midnight' | 'ink'
+/** Background and text colors of the editor area, whatever the palette and mode. */
+export type EditorSurface = 'default' | 'paper-white' | 'paper-warm' | 'paper-gray' | 'paper-dark'
+/** Spacing of lists, buttons and panels. */
+export type Density = 'compact' | 'comfortable' | 'spacious'
+
+export const COLOR_PALETTES: readonly ColorPalette[] = [
+  'default',
+  'cream',
+  'sage',
+  'rose',
+  'ocean',
+  'lavender',
+  'midnight',
+  'ink'
+]
+export const EDITOR_SURFACES: readonly EditorSurface[] = [
+  'default',
+  'paper-white',
+  'paper-warm',
+  'paper-gray',
+  'paper-dark'
+]
+export const DENSITIES: readonly Density[] = ['compact', 'comfortable', 'spacious']
+
+/** Accent colors offered next to the palette's own one and a custom color. */
+export const ACCENT_PRESETS: readonly string[] = [
+  '#3f7fe0',
+  '#5b6ee1',
+  '#8b6be0',
+  '#d9578a',
+  '#e0783f',
+  '#c9962e',
+  '#3a9a6a',
+  '#2f9e9a'
+]
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/
+
+/** A `#rrggbb` color in lowercase; null when cleared; undefined when invalid. */
+export function hexColor(value: unknown): string | null | undefined {
+  if (value === null) return null
+  return typeof value === 'string' && HEX_COLOR.test(value) ? value.toLowerCase() : undefined
+}
+
+/** White or near-black, whichever reads better on top of `hex`. */
+export function inkOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16)
+  const channel = (c: number): number => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const luminance =
+    0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
+  return luminance > 0.4 ? '#1c1c1e' : '#ffffff'
+}
 
 /** Font stacks rather than names: the first family installed on the system wins. */
 export const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
@@ -74,16 +134,21 @@ export interface BackupSettings {
 }
 
 export const BACKUP_INTERVALS: readonly number[] = [5, 15, 30, 60]
-export const BACKUP_RETENTIONS: readonly number[] = [10, 20, 50, 100]
+export const BACKUP_RETENTION = { min: 5, max: 100 }
 
 export const DEFAULT_BACKUP: BackupSettings = {
   enabled: true,
   intervalMinutes: 15,
-  retentionCount: 20
+  retentionCount: 10
 }
 
 export interface AppSettings {
   theme: ThemeSetting
+  colorPalette: ColorPalette
+  /** `#rrggbb` replacing the palette's accent; null keeps the palette's. */
+  accentColor: string | null
+  editorSurface: EditorSurface
+  density: Density
   language: Language
   /** Zoom factor for the whole window, one of UI_SCALES. */
   uiScale: number
@@ -98,6 +163,7 @@ export interface AppSettings {
   shortcuts: Record<ShortcutCommand, string>
   onboarding: OnboardingSettings
   autoBackup: BackupSettings
+  ai: AIConfig
 }
 
 /** Settings to change. `onboarding` may list single fields; the others keep their saved value. */
@@ -115,6 +181,10 @@ export const FOCUS_WIDTH = { min: 480, max: 1200, step: 20, initial: 760 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
+  colorPalette: 'default',
+  accentColor: null,
+  editorSurface: 'default',
+  density: 'comfortable',
   language: 'zh-CN',
   uiScale: 1,
   editorFontSize: EDITOR_FONT_SIZE.initial,
@@ -123,7 +193,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   focusWidth: FOCUS_WIDTH.initial,
   shortcuts: { ...DEFAULT_SHORTCUTS },
   onboarding: { ...DEFAULT_ONBOARDING },
-  autoBackup: { ...DEFAULT_BACKUP }
+  autoBackup: { ...DEFAULT_BACKUP },
+  ai: { ...DEFAULT_AI_CONFIG }
 }
 
 const MODIFIERS = ['CmdOrCtrl', 'Ctrl', 'Meta', 'Alt', 'Shift']

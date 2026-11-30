@@ -29,7 +29,7 @@ export function getChapter(id: string): Chapter {
   return toChapter(row)
 }
 
-export function createChapter(input: ChapterCreateInput): Chapter {
+export function createChapter(input: ChapterCreateInput, id: string = randomUUID()): Chapter {
   const db = getDb()
   let parentKind: ChapterKind | null = null
   if (input.parentId) {
@@ -41,7 +41,6 @@ export function createChapter(input: ChapterCreateInput): Chapter {
     throw new Error(`A ${input.kind} cannot be placed under ${parentKind ?? 'the project root'}`)
   }
 
-  const id = randomUUID()
   const now = Date.now()
   db.transaction(() => {
     const { next } = db
