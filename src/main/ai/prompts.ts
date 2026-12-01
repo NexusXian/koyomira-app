@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type {
   AIAnalysisTaskId,
   AIRoleReportFunction,
@@ -6,6 +7,17 @@ import type {
   AIToolTask
 } from '../../shared/ai'
 import { AI_ANALYSIS_TASKS, AI_ROLE_REPORT_FUNCTIONS } from '../../shared/ai'
+
+/**
+ * OpenAI-compatible servers without json_schema support (DeepSeek, Ollama…) drop the
+ * schema the AI SDK attaches to Output.object, so the prompt itself must carry it.
+ */
+export function jsonInstruction(schema: z.ZodType): string {
+  return [
+    'Respond with a single JSON object and nothing else, matching this JSON schema:',
+    JSON.stringify(z.toJSONSchema(schema))
+  ].join('\n')
+}
 
 const TOOL_PROMPTS: Record<AIToolTask, string> = {
   polish:

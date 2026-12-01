@@ -1,5 +1,7 @@
 import { Check, Copy, Feather, MessageCircle, RefreshCw, Save, Trash2, User } from 'lucide-react'
 import { useState } from 'react'
+import { CloudAvatar } from '../../components/CloudAvatar'
+import { cloudName, useCloud } from '../../stores/cloud'
 import { useSettings, useT } from '../../stores/settings'
 import { copyText } from '../clipboard'
 import { formatTime } from '../format'
@@ -23,9 +25,12 @@ export function AIChatMessage({
 }): React.JSX.Element {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
+  const user = useCloud((s) => s.status.user)
   const [copied, setCopied] = useState(false)
   const [saved, setSaved] = useState(false)
   const assistant = message.role === 'assistant'
+  const name =
+    assistant || !user ? t(assistant ? 'ai.chat.assistant' : 'ai.chat.user') : cloudName(user)
 
   const copy = async (): Promise<void> => {
     if (!(await copyText(message.content))) return
@@ -42,11 +47,17 @@ export function AIChatMessage({
   return (
     <article className={`ai-message ${message.role}`}>
       <span className={`ai-message-avatar ${assistant ? 'assistant' : 'user'}`} aria-hidden>
-        {assistant ? <Feather /> : <User />}
+        {assistant ? (
+          <Feather />
+        ) : user ? (
+          <CloudAvatar name={cloudName(user)} avatar={user.avatar} />
+        ) : (
+          <User />
+        )}
       </span>
       <div className="ai-message-body">
         <div className="ai-message-meta">
-          <span>{t(assistant ? 'ai.chat.assistant' : 'ai.chat.user')}</span>
+          <span>{name}</span>
           <time dateTime={message.createdAt}>{formatTime(message.createdAt, language)}</time>
         </div>
         <div className={`ai-message-bubble ${message.status}`}>

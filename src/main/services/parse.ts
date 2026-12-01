@@ -79,7 +79,7 @@ export function parseCharacter(value: unknown): CharacterInput {
   }
 }
 
-function parseAvatar(value: unknown): string | undefined {
+export function parseAvatar(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined
   const avatar = str(value, 'avatar', AVATAR_MAX_LENGTH)
   if (!AVATAR_PATTERN.test(avatar))

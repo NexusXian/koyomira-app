@@ -2,6 +2,7 @@ import { generateText, Output } from 'ai'
 import { z } from 'zod'
 import type { AIChatRequest, AIRoleReportData, AIRoleReportRequest } from '../../shared/ai'
 import { AIServiceError, toAIError } from './errors'
+import { jsonInstruction } from './prompts'
 import { prepareAIRequest } from './service'
 
 const reportSchema = z.object({
@@ -24,8 +25,7 @@ function toChatRequest(request: AIRoleReportRequest): AIChatRequest {
     messages: [
       {
         role: 'user',
-        content:
-          'Analyse the selected characters using the supplied cards and script appearances. Return a structured report.'
+        content: `Analyse the selected characters using the supplied cards and script appearances.\n\n${jsonInstruction(reportSchema)}`
       }
     ],
     context: request.context,
@@ -34,8 +34,7 @@ function toChatRequest(request: AIRoleReportRequest): AIChatRequest {
     modelId: request.modelId,
     task: 'role-report',
     taskOptions: { roleFunction: request.roleFunction },
-    temperature: 0.4,
-    maxOutputTokens: 4_096
+    temperature: 0.4
   }
 }
 

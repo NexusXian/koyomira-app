@@ -117,6 +117,7 @@ import {
   cloudRegister,
   cloudRegisterCode,
   cloudSync,
+  cloudUpdateProfile,
   downloadCloudSettings,
   getCloudStatus,
   noteLocalProjectDeleted,
@@ -128,6 +129,7 @@ import {
   OUTLINE_MAX_LENGTH,
   id,
   parseAnnotation,
+  parseAvatar,
   parseBranchInput,
   parseBranchPatch,
   parseChapterPatch,
@@ -525,4 +527,11 @@ export function registerIpc(
   )
   ipcMain.handle(IPC.cloudUploadSettings, () => uploadCloudSettings())
   ipcMain.handle(IPC.cloudDownloadSettings, () => downloadCloudSettings())
+  ipcMain.handle(IPC.cloudUpdateProfile, (_e, input: unknown) => {
+    const o = obj(input, 'input')
+    return cloudUpdateProfile({
+      nickname: str(o.nickname, 'nickname', 50),
+      avatar: parseAvatar(o.avatar) ?? null
+    })
+  })
 }

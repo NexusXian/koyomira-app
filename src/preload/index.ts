@@ -165,6 +165,7 @@ const api: KoyomiraApi = {
       ipcRenderer.invoke(IPC.cloudResolveConflict, cloudId, resolution),
     uploadSettings: () => ipcRenderer.invoke(IPC.cloudUploadSettings),
     downloadSettings: () => ipcRenderer.invoke(IPC.cloudDownloadSettings),
+    updateProfile: (input) => ipcRenderer.invoke(IPC.cloudUpdateProfile, input),
     onEvent: (callback) => {
       const listener = (_e: Electron.IpcRendererEvent, status: CloudStatus): void =>
         callback(status)

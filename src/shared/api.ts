@@ -47,6 +47,7 @@ import type {
   CloudActionResult,
   CloudConfigInput,
   CloudLoginInput,
+  CloudProfileInput,
   CloudRegisterInput,
   CloudSettingsResult,
   CloudStatus,
@@ -175,6 +176,7 @@ export const IPC = {
   cloudResolveConflict: 'cloud:resolve-conflict',
   cloudUploadSettings: 'cloud:upload-settings',
   cloudDownloadSettings: 'cloud:download-settings',
+  cloudUpdateProfile: 'cloud:update-profile',
   cloudEvent: 'cloud:event',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
@@ -407,6 +409,7 @@ export interface KoyomiraApi {
     resolveConflict(cloudId: string, resolution: 'cloud' | 'local'): Promise<CloudSyncResult>
     uploadSettings(): Promise<CloudSettingsResult>
     downloadSettings(): Promise<CloudSettingsResult>
+    updateProfile(input: CloudProfileInput): Promise<CloudStatus>
     /** All cloud status changes. Returns an unsubscribe function. */
     onEvent(callback: (status: CloudStatus) => void): () => void
   }

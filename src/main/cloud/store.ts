@@ -38,7 +38,7 @@ function read(): CloudFile {
     return {
       version: 1,
       baseUrl: normalizeBaseUrl(parsed.baseUrl) ?? DEFAULT_BASE_URL,
-      user: isUser(parsed.user) ? parsed.user : null,
+      user: parseUser(parsed.user),
       refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : null,
       lastSyncAt:
         typeof parsed.lastSyncAt === 'number' && Number.isFinite(parsed.lastSyncAt)
@@ -58,12 +58,19 @@ function write(file: CloudFile): void {
   chmodSync(path, 0o600)
 }
 
-function isUser(value: unknown): value is CloudUser {
-  if (typeof value !== 'object' || !value) return false
-  const user = value as Partial<CloudUser>
-  return (
-    Number.isInteger(user.id) && typeof user.username === 'string' && typeof user.email === 'string'
-  )
+/** Older sessions and servers omit nickname and avatar, which then read as null. */
+function parseUser(value: unknown): CloudUser | null {
+  if (typeof value !== 'object' || !value) return null
+  const { id, username, email, nickname, avatar } = value as Partial<CloudUser>
+  if (typeof id !== 'number' || !Number.isInteger(id)) return null
+  if (typeof username !== 'string' || typeof email !== 'string') return null
+  return {
+    id,
+    username,
+    email,
+    nickname: typeof nickname === 'string' && nickname ? nickname : null,
+    avatar: typeof avatar === 'string' && avatar ? avatar : null
+  }
 }
 
 /** An http(s) origin with an optional path, without a trailing slash. */
@@ -98,6 +105,10 @@ export function setBaseUrl(value: string): void {
 
 export function getUser(): CloudUser | null {
   return read().user
+}
+
+export function setUser(user: CloudUser): void {
+  write({ ...read(), user })
 }
 
 export function getLastSyncAt(): number | null {

@@ -9,6 +9,7 @@ import type {
 } from '../../shared/ai'
 import { AI_CONTEXT_TYPES } from '../../shared/ai'
 import { AIServiceError, toAIError } from './errors'
+import { jsonInstruction } from './prompts'
 import { prepareAIRequest } from './service'
 
 const findingSchema = z.object({
@@ -42,7 +43,7 @@ function toChatRequest(request: AIAnalyzeRequest): AIChatRequest {
     messages: [
       {
         role: 'user',
-        content: `Analyse the supplied project material for the "${request.taskId}" check. Report concrete findings only.`
+        content: `Analyse the supplied project material for the "${request.taskId}" check. Report concrete findings only.\n\n${jsonInstruction(analysisSchema)}`
       }
     ],
     context: request.context,
@@ -51,8 +52,7 @@ function toChatRequest(request: AIAnalyzeRequest): AIChatRequest {
     modelId: request.modelId,
     task: request.taskId === 'characterConsistency' ? 'character-consistency' : 'plot-analysis',
     taskOptions: { analysisTask: request.taskId },
-    temperature: 0.3,
-    maxOutputTokens: 4_096
+    temperature: 0.3
   }
 }
 

@@ -10,7 +10,8 @@ import {
   UserPlus
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useCloud } from '../stores/cloud'
+import { CloudProfile } from './CloudProfile'
+import { cloudName, useCloud } from '../stores/cloud'
 import { useSettings, useT } from '../stores/settings'
 
 export function CloudSettings(): React.JSX.Element {
@@ -200,7 +201,7 @@ export function CloudSettings(): React.JSX.Element {
             <span className="settings-text">
               <span className="settings-label">
                 <Cloud />
-                {t('cloud.signedIn', { name: status.user.username })}
+                {t('cloud.signedIn', { name: cloudName(status.user) })}
               </span>
               <span className="settings-hint">{status.user.email}</span>
             </span>
@@ -209,6 +210,13 @@ export function CloudSettings(): React.JSX.Element {
               {t('cloud.signOut')}
             </button>
           </div>
+
+          <CloudProfile
+            key={status.user.id}
+            user={status.user}
+            disabled={working}
+            onSaved={() => setNotice(t('cloud.profileSaved'))}
+          />
 
           <div className="settings-row">
             <span className="settings-text">

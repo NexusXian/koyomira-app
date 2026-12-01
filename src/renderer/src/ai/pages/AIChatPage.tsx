@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCloud } from '../../stores/cloud'
 import { useSettings, useT } from '../../stores/settings'
 import { AIChatInput } from '../components/AIChatInput'
 import { AIChatMessage } from '../components/AIChatMessage'
@@ -70,6 +71,11 @@ export function AIChatPage({
   )
   const showWelcome = !conversation || messages.length === 0
   const conversationId = conversation?.id ?? null
+
+  useEffect(() => {
+    void useCloud.getState().load()
+    return window.api.cloud.onEvent((next) => useCloud.getState().setStatus(next))
+  }, [])
 
   useEffect(() => {
     const element = scrollRef.current

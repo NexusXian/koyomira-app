@@ -2,6 +2,15 @@ export interface CloudUser {
   id: number
   username: string
   email: string
+  /** Shown in place of the username; null when unset. */
+  nickname: string | null
+  /** A png/jpeg/webp data URL; null when unset. */
+  avatar: string | null
+}
+
+export interface CloudProfileInput {
+  nickname: string
+  avatar: string | null
 }
 
 export type CloudConflictKind = 'bothChanged' | 'serverDeleted'

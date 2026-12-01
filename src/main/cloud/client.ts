@@ -1,10 +1,11 @@
 import type {
+  CloudProfileInput,
   CloudPullData,
   CloudSettingsDocument,
   CloudProjectState,
   CloudUser
 } from '../../shared/cloud'
-import { clearSession, getBaseUrl, getRefreshToken, setBaseUrl, setSession } from './store'
+import { clearSession, getBaseUrl, getRefreshToken, setBaseUrl, setSession, setUser } from './store'
 
 interface Envelope<T> {
   code: number
@@ -216,6 +217,15 @@ export async function logout(): Promise<void> {
   }
   clearSession()
   accessToken = null
+}
+
+/** Replaces the nickname and avatar; the server's user is kept for the session. */
+export async function updateProfile(input: CloudProfileInput): Promise<void> {
+  const user = await send<CloudUser>('/me/profile', {
+    method: 'PUT',
+    body: JSON.stringify(input)
+  })
+  setUser(user)
 }
 
 export function hasSession(): boolean {

@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import type {
   CloudActionResult,
+  CloudProfileInput,
   CloudRegisterInput,
   CloudStatus,
-  CloudSyncResult
+  CloudSyncResult,
+  CloudUser
 } from '../../../shared/cloud'
 import { useSettings } from './settings'
 import { useWorkspace } from './workspace'
@@ -29,10 +31,16 @@ interface CloudState {
   register(input: Omit<CloudRegisterInput, 'baseUrl'>): Promise<boolean>
   registerCode(email: string): Promise<CloudActionResult>
   logout(): Promise<void>
+  updateProfile(input: CloudProfileInput): Promise<boolean>
   sync(): Promise<CloudSyncResult>
   resolve(cloudId: string, resolution: 'cloud' | 'local'): Promise<CloudSyncResult>
   uploadSettings(): Promise<boolean>
   downloadSettings(): Promise<boolean>
+}
+
+/** The nickname, falling back to the username while no nickname is set. */
+export function cloudName(user: CloudUser): string {
+  return user.nickname || user.username
 }
 
 /** Reloads the open project after a pull replaced or removed it. */
@@ -124,6 +132,20 @@ export const useCloud = create<CloudState>((set, get) => ({
       set({ status: await window.api.cloud.logout() })
     } catch (err) {
       set({ error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      set({ busy: false })
+    }
+  },
+
+  updateProfile: async (input) => {
+    set({ busy: true, error: null })
+    try {
+      const status = await window.api.cloud.updateProfile(input)
+      set({ status, error: status.error })
+      return !status.error
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : String(err) })
+      return false
     } finally {
       set({ busy: false })
     }

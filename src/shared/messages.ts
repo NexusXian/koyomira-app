@@ -656,6 +656,13 @@ const zh = {
   'cloud.confirmKeepLocal': '用本地版本覆盖云端工程「{name}」？',
   'cloud.conflictResolved': '冲突已处理',
   'cloud.error': '云同步失败',
+  'cloud.profile': '昵称与头像',
+  'cloud.profileHint': '昵称和头像会显示在 AI 对话中；昵称留空时显示用户名。',
+  'cloud.saveProfile': '保存资料',
+  'cloud.profileSaved': '资料已保存',
+  'cloud.uploadAvatar': '上传头像',
+  'cloud.changeAvatar': '更换头像',
+  'cloud.removeAvatar': '移除头像',
 
   'backup.title': '数据与备份',
   'backup.auto': '自动备份',
@@ -1963,6 +1970,14 @@ const en: Messages = {
   'cloud.confirmKeepLocal': 'Overwrite cloud project “{name}” with the local version?',
   'cloud.conflictResolved': 'Conflict resolved',
   'cloud.error': 'Cloud sync failed',
+  'cloud.profile': 'Nickname and avatar',
+  'cloud.profileHint':
+    'The nickname and avatar appear in AI chat; the username is shown while the nickname is empty.',
+  'cloud.saveProfile': 'Save profile',
+  'cloud.profileSaved': 'Profile saved',
+  'cloud.uploadAvatar': 'Upload avatar',
+  'cloud.changeAvatar': 'Change avatar',
+  'cloud.removeAvatar': 'Remove avatar',
 
   'backup.title': 'Data & backups',
   'backup.auto': 'Automatic backups',
@@ -3294,6 +3309,14 @@ const ja: Messages = {
   'cloud.confirmKeepLocal': 'クラウドプロジェクト「{name}」をローカル版で上書きしますか？',
   'cloud.conflictResolved': '競合を解決しました',
   'cloud.error': 'クラウド同期に失敗しました',
+  'cloud.profile': 'ニックネームとアバター',
+  'cloud.profileHint':
+    'ニックネームとアバターは AI チャットに表示されます。ニックネームが空の場合はユーザー名を表示します。',
+  'cloud.saveProfile': 'プロフィールを保存',
+  'cloud.profileSaved': 'プロフィールを保存しました',
+  'cloud.uploadAvatar': 'アバターをアップロード',
+  'cloud.changeAvatar': 'アバターを変更',
+  'cloud.removeAvatar': 'アバターを削除',
 
   'backup.title': 'データとバックアップ',
   'backup.auto': '自動バックアップ',
@@ -4622,6 +4645,14 @@ const ru: Messages = {
   'cloud.confirmKeepLocal': 'Перезаписать облачный проект «{name}» локальной версией?',
   'cloud.conflictResolved': 'Конфликт решён',
   'cloud.error': 'Ошибка облачной синхронизации',
+  'cloud.profile': 'Никнейм и аватар',
+  'cloud.profileHint':
+    'Никнейм и аватар показываются в чате с ИИ; пока никнейм пуст, отображается имя пользователя.',
+  'cloud.saveProfile': 'Сохранить профиль',
+  'cloud.profileSaved': 'Профиль сохранён',
+  'cloud.uploadAvatar': 'Загрузить аватар',
+  'cloud.changeAvatar': 'Сменить аватар',
+  'cloud.removeAvatar': 'Удалить аватар',
 
   'backup.title': 'Данные и резервные копии',
   'backup.auto': 'Автоматические копии',

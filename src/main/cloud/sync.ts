@@ -4,6 +4,7 @@ import { IPC } from '../../shared/api'
 import type {
   CloudActionResult,
   CloudConflict,
+  CloudProfileInput,
   CloudRegisterInput,
   CloudSettingsResult,
   CloudStatus,
@@ -155,6 +156,17 @@ export function cloudConfigure(baseUrl: string): CloudStatus {
     conflicts = []
   } catch (err) {
     error = err instanceof Error ? err.message : 'Invalid server address'
+  }
+  emitCloudStatus()
+  return getCloudStatus()
+}
+
+export async function cloudUpdateProfile(input: CloudProfileInput): Promise<CloudStatus> {
+  error = null
+  try {
+    await client.updateProfile(input)
+  } catch (err) {
+    error = err instanceof Error ? err.message : 'Profile update failed'
   }
   emitCloudStatus()
   return getCloudStatus()
