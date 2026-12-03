@@ -9,51 +9,28 @@ import {
   WholeWord,
   X
 } from 'lucide-react'
-import type { ID, ReplaceItem, SearchResult, SearchField, SearchKind } from '../../../shared/types'
+import type { ID, ReplaceItem, SearchResult } from '../../../shared/types'
 import { SEARCH_KINDS } from '../../../shared/types'
-import type { MessageKey } from '../../../shared/messages'
 import { useT } from '../stores/settings'
-import { useSearch } from '../stores/search'
+import { KIND_KEY, resultLabel, useSearch } from '../stores/search'
+import { useTerms } from '../stores/terms'
+import { useNav } from '../stores/nav'
 import { useWorkspace } from '../stores/workspace'
 import { MenuButton } from './Menu'
-
-const FIELD_KEY: Record<SearchField, MessageKey> = {
-  'line.content': 'search.field.line',
-  'line.stageTag': 'search.field.stageTag',
-  'line.jumpNote': 'search.field.jumpNote',
-  'option.text': 'search.field.option',
-  'option.conditionNote': 'search.field.optionNote',
-  'chapter.title': 'search.field.chapterTitle',
-  'chapter.summary': 'search.field.chapterSummary',
-  'chapter.notes': 'search.field.chapterNotes',
-  'chapter.purpose': 'search.field.chapterPurpose',
-  'chapter.storyTime': 'search.field.storyTime',
-  'project.title': 'search.field.projectTitle',
-  'project.subtitle': 'search.field.projectSubtitle',
-  'project.description': 'search.field.projectDescription',
-  outline: 'search.field.outline',
-  'character.name': 'search.field.characterName',
-  'character.firstPerson': 'search.field.firstPerson',
-  'character.speechStyle': 'search.field.speechStyle',
-  'character.profile': 'search.field.profile',
-  'variable.name': 'search.field.variableName',
-  'variable.description': 'search.field.variableDescription'
-}
-
-const KIND_KEY: Record<SearchKind, MessageKey> = {
-  lines: 'search.kind.lines',
-  chapters: 'search.kind.chapters',
-  project: 'search.kind.project',
-  outline: 'search.kind.outline',
-  characters: 'search.kind.characters',
-  variables: 'search.kind.variables'
-}
 
 const CONTEXT = 36
 const PREVIEW_LIMIT = 300
 
 /** Text around a match with the match itself marked. */
-function snippet(content: string, start: number, end: number): React.JSX.Element {
+export function MatchSnippet({
+  content,
+  start,
+  end
+}: {
+  content: string
+  start: number
+  end: number
+}): React.JSX.Element {
   return (
     <>
       {start > CONTEXT && '…'}
@@ -106,6 +83,11 @@ export function SearchPanel(): React.JSX.Element {
   const open = async (index: number): Promise<void> => {
     s.select(index)
     const r = results[index]
+    if (r?.termId) {
+      useTerms.getState().focus(r.termId)
+      useNav.getState().setPage('terms')
+      return
+    }
     if (!r?.sceneId) return
     await openChapter(r.sceneId)
     if (r.lineId) requestFocusLine(r.lineId)
@@ -122,14 +104,6 @@ export function SearchPanel(): React.JSX.Element {
     void open(next)
   }
 
-  const label = (r: SearchResult): string => {
-    if (r.field !== 'line.content') return t(FIELD_KEY[r.field])
-    if (r.lineType === 'dialogue') {
-      if (r.narration) return t('speaker.narration')
-      return r.speaker ?? t('speaker.none')
-    }
-    return r.lineType ? t(`line.${r.lineType}`) : t('search.field.line')
-  }
   const canReplace = selected !== null && results[selected]?.lineId && !busy
   const scopeItems = (['scene', 'chapter', 'project'] as const).map((scope) => ({
     key: scope,
@@ -276,9 +250,9 @@ export function SearchPanel(): React.JSX.Element {
                     className={`search-result ${selected === index ? 'selected' : ''}`}
                     onClick={() => void open(index)}
                   >
-                    <span className="search-field">{label(r)}</span>
+                    <span className="search-field">{resultLabel(r, t)}</span>
                     <span className="search-snippet">
-                      {snippet(r.content, r.matchStart, r.matchEnd)}
+                      <MatchSnippet content={r.content} start={r.matchStart} end={r.matchEnd} />
                     </span>
                   </button>
                 </li>

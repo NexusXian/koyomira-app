@@ -124,6 +124,7 @@ export const IPC = {
   termCreate: 'term:create',
   termUpdate: 'term:update',
   termRemove: 'term:remove',
+  termReferences: 'term:references',
   threadList: 'thread:list',
   threadCreate: 'thread:create',
   threadUpdate: 'thread:update',
@@ -311,6 +312,8 @@ export interface KoyomiraApi {
     create(projectId: ID, input: TermInput): Promise<Term>
     update(id: ID, input: TermInput): Promise<Term>
     remove(id: ID): Promise<void>
+    /** Every place the project text mentions the term; save pending edits first. */
+    references(id: ID): Promise<SearchResult[]>
   }
   threads: {
     list(projectId: ID): Promise<PlotThread[]>

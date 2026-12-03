@@ -1,4 +1,4 @@
-import type { ScriptLineDraft, SearchField, SearchInput } from './types'
+import type { ScriptLineDraft, SearchField, SearchInput, Term } from './types'
 
 export interface TextMatch {
   start: number
@@ -31,6 +31,38 @@ const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
  */
 export function isWordChar(ch: string | undefined): boolean {
   return ch !== undefined && ch !== '' && /[A-Za-z0-9_]/.test(ch)
+}
+
+export interface TermForms {
+  /** The spelling to use everywhere. */
+  canonical: string
+  /** Every spelling of the term, the canonical one first. */
+  forms: string[]
+}
+
+export function termForms(term: Pick<Term, 'name' | 'aliases' | 'preferredForm'>): TermForms {
+  const canonical = term.preferredForm || term.name
+  const forms = [
+    ...new Set([canonical, term.name, ...term.aliases].map((s) => s.trim()).filter(Boolean))
+  ]
+  return { canonical, forms }
+}
+
+export function isWordBounded(text: string, form: string, at: number): boolean {
+  // CJK text has no spaces; a Latin term must still not match inside a longer word.
+  const before = !isWordChar(form[0]) || !isWordChar(text[at - 1])
+  const after = !isWordChar(form[form.length - 1]) || !isWordChar(text[at + form.length])
+  return before && after
+}
+
+/** Positions where `form` occurs in `text`. */
+export function findForm(text: string, form: string): number[] {
+  const out: number[] = []
+  if (!form) return out
+  for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + form.length)) {
+    if (isWordBounded(text, form, at)) out.push(at)
+  }
+  return out
 }
 
 function collect(re: RegExp, text: string): TextMatch[] {

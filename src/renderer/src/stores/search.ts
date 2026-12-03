@@ -4,10 +4,12 @@ import type {
   ReplaceInput,
   ReplaceItem,
   ReplaceTargetKind,
+  SearchField,
   SearchInput,
   SearchKind,
   SearchResult
 } from '../../../shared/types'
+import type { MessageKey } from '../../../shared/messages'
 import {
   applyFieldChanges,
   createMatcher,
@@ -17,7 +19,7 @@ import {
   planLineReplace,
   setLineText
 } from '../../../shared/search'
-import { t } from './settings'
+import { t, type TFunction } from './settings'
 import { useWorkspace } from './workspace'
 
 const SEARCH_DEBOUNCE_MS = 250
@@ -27,7 +29,8 @@ const ALL_KINDS: readonly SearchKind[] = [
   'project',
   'outline',
   'characters',
-  'variables'
+  'variables',
+  'terms'
 ]
 const LINE_FIELDS: readonly string[] = [
   'line.content',
@@ -36,6 +39,52 @@ const LINE_FIELDS: readonly string[] = [
   'option.text',
   'option.conditionNote'
 ]
+
+export const FIELD_KEY: Record<SearchField, MessageKey> = {
+  'line.content': 'search.field.line',
+  'line.stageTag': 'search.field.stageTag',
+  'line.jumpNote': 'search.field.jumpNote',
+  'option.text': 'search.field.option',
+  'option.conditionNote': 'search.field.optionNote',
+  'chapter.title': 'search.field.chapterTitle',
+  'chapter.summary': 'search.field.chapterSummary',
+  'chapter.notes': 'search.field.chapterNotes',
+  'chapter.purpose': 'search.field.chapterPurpose',
+  'chapter.storyTime': 'search.field.storyTime',
+  'project.title': 'search.field.projectTitle',
+  'project.subtitle': 'search.field.projectSubtitle',
+  'project.description': 'search.field.projectDescription',
+  outline: 'search.field.outline',
+  'character.name': 'search.field.characterName',
+  'character.firstPerson': 'search.field.firstPerson',
+  'character.speechStyle': 'search.field.speechStyle',
+  'character.profile': 'search.field.profile',
+  'variable.name': 'search.field.variableName',
+  'variable.description': 'search.field.variableDescription',
+  'term.name': 'search.field.termName',
+  'term.aliases': 'search.field.termAliases',
+  'term.description': 'search.field.termDescription'
+}
+
+export const KIND_KEY: Record<SearchKind, MessageKey> = {
+  lines: 'search.kind.lines',
+  chapters: 'search.kind.chapters',
+  project: 'search.kind.project',
+  outline: 'search.kind.outline',
+  characters: 'search.kind.characters',
+  variables: 'search.kind.variables',
+  terms: 'search.kind.terms'
+}
+
+/** The speaker or field a result sits in. */
+export function resultLabel(r: SearchResult, t: TFunction): string {
+  if (r.field !== 'line.content') return t(FIELD_KEY[r.field])
+  if (r.lineType === 'dialogue') {
+    if (r.narration) return t('speaker.narration')
+    return r.speaker ?? t('speaker.none')
+  }
+  return r.lineType ? t(`line.${r.lineType}`) : t('search.field.line')
+}
 
 /** A replacement the user asked for, shown for confirmation before it runs. */
 export interface ReplaceRequest {

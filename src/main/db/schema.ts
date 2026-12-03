@@ -391,5 +391,23 @@ export const migrations: string[] = [
     deleted INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX idx_cloud_projects_local ON cloud_projects(local_id);
+  `,
+  `
+  -- A link goes from one glossary entry to another entry or to a character.
+  CREATE TABLE term_links (
+    id TEXT PRIMARY KEY,
+    term_id TEXT NOT NULL REFERENCES terms(id) ON DELETE CASCADE,
+    related_term_id TEXT REFERENCES terms(id) ON DELETE CASCADE,
+    character_id TEXT REFERENCES characters(id) ON DELETE CASCADE,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    CHECK ((related_term_id IS NOT NULL) + (character_id IS NOT NULL) = 1),
+    CHECK (related_term_id IS NULL OR related_term_id <> term_id)
+  );
+  -- UNIQUE treats NULLs as distinct, so the target columns are folded to '' here.
+  CREATE UNIQUE INDEX idx_term_links_unique
+    ON term_links(term_id, COALESCE(related_term_id, ''), COALESCE(character_id, ''));
+  CREATE INDEX idx_term_links_related ON term_links(related_term_id);
+  CREATE INDEX idx_term_links_character ON term_links(character_id);
   `
 ]

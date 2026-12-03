@@ -10,7 +10,7 @@ import type {
   Variable
 } from '../../../shared/types'
 import type { MessageKey } from '../../../shared/messages'
-import { isWordChar } from '../../../shared/search'
+import { findForm, isWordBounded, termForms } from '../../../shared/search'
 import type { TFunction } from '../stores/settings'
 import { analyzeFlow, scenesInOrder, type FlowAnalysis } from './branching'
 
@@ -297,36 +297,6 @@ function textsOf(line: ScriptLineDraft): string[] {
 const hasLines = (ctx: ScriptCheckContext): boolean =>
   [...ctx.linesByChapter.values()].some((lines) => lines.length > 0)
 
-interface TermForms {
-  canonical: string
-  forms: string[]
-}
-
-export function termForms(term: Term): TermForms {
-  const canonical = term.preferredForm || term.name
-  const forms = [
-    ...new Set([canonical, term.name, ...term.aliases].map((s) => s.trim()).filter(Boolean))
-  ]
-  return { canonical, forms }
-}
-
-function bounded(text: string, form: string, at: number): boolean {
-  // CJK text has no spaces; a Latin term must still not match inside a longer word.
-  const before = !isWordChar(form[0]) || !isWordChar(text[at - 1])
-  const after = !isWordChar(form[form.length - 1]) || !isWordChar(text[at + form.length])
-  return before && after
-}
-
-/** Positions where `form` occurs in `text`. */
-export function findForm(text: string, form: string): number[] {
-  const out: number[] = []
-  if (!form) return out
-  for (let at = text.indexOf(form); at !== -1; at = text.indexOf(form, at + form.length)) {
-    if (bounded(text, form, at)) out.push(at)
-  }
-  return out
-}
-
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Spellings of a Latin term that differ only in case from a known form. */
@@ -335,7 +305,7 @@ function findCaseVariants(text: string, form: string, known: ReadonlySet<string>
   const out: string[] = []
   for (const m of text.matchAll(new RegExp(escapeRegExp(form), 'gi'))) {
     const at = m.index
-    if (known.has(m[0]) || !bounded(text, m[0], at)) continue
+    if (known.has(m[0]) || !isWordBounded(text, m[0], at)) continue
     if (!out.includes(m[0])) out.push(m[0])
   }
   return out

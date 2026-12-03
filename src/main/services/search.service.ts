@@ -17,14 +17,17 @@ import {
 import {
   createMatcher,
   fieldLimit,
+  findForm,
   replaceLineText,
   replaceMatches,
+  termForms,
   type Matcher
 } from '../../shared/search'
 import { listChapters, updateChapter } from './chapter.service'
 import { listCharacters } from './character.service'
 import { listLines, saveLines } from './line.service'
 import { getOutline } from './outline.service'
+import { getTerm, listTerms } from './term.service'
 import { listVariables } from './variable.service'
 import { getProject } from './project.service'
 import { toLine, type LineRow } from './rows'
@@ -44,6 +47,8 @@ interface TextDoc {
   lineType?: ScriptLineType
   speaker?: string
   narration?: boolean
+  /** The glossary entry a term field belongs to. */
+  termId?: string
 }
 
 function collectDocs(projectId: string, scope: SearchScope | undefined): TextDoc[] {
@@ -136,6 +141,12 @@ function collectDocs(projectId: string, scope: SearchScope | undefined): TextDoc
     push({ field: 'variable.name', text: v.name, ...outside })
     push({ field: 'variable.description', text: v.description ?? '', ...outside })
   }
+  for (const term of listTerms(projectId)) {
+    const at = { ...outside, termId: term.id }
+    push({ field: 'term.name', text: term.name, ...at })
+    push({ field: 'term.aliases', text: term.aliases.join('\n'), ...at })
+    push({ field: 'term.description', text: term.description, ...at })
+  }
   return docs
 }
 
@@ -144,6 +155,26 @@ export function searchProject(input: SearchInput): SearchResult[] {
   const results: SearchResult[] = []
   for (const { text, ...doc } of collectDocs(input.projectId, input.scope)) {
     for (const { start, end } of matcher(text)) {
+      results.push({ ...doc, content: text, matchStart: start, matchEnd: end })
+      if (results.length >= MAX_RESULTS) return results
+    }
+  }
+  return results
+}
+
+/** Every mention of a term in the project text, under any of its spellings; its own entry excluded. */
+export function termReferences(termId: string): SearchResult[] {
+  const term = getTerm(termId)
+  const forms = termForms(term).forms
+  const results: SearchResult[] = []
+  for (const { text, ...doc } of collectDocs(term.projectId, undefined)) {
+    if (doc.termId === term.id) continue
+    const hits: Array<{ start: number; end: number }> = []
+    for (const form of forms) {
+      for (const at of findForm(text, form)) hits.push({ start: at, end: at + form.length })
+    }
+    hits.sort((a, b) => a.start - b.start)
+    for (const { start, end } of hits) {
       results.push({ ...doc, content: text, matchStart: start, matchEnd: end })
       if (results.length >= MAX_RESULTS) return results
     }

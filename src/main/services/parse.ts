@@ -27,6 +27,7 @@ import {
   type SearchInput,
   type SnippetInput,
   type TermInput,
+  type TermLinkInput,
   type VariableInput,
   type VariableType,
   type VariableValue,
@@ -267,6 +268,21 @@ export function parseReplaceInput(value: unknown): ReplaceInput {
   return input
 }
 
+function parseTermLink(value: unknown, index: number): TermLinkInput {
+  const field = `links[${index}]`
+  const o = obj(value, field)
+  const relatedTermId = nullableStr(o.relatedTermId, `${field}.relatedTermId`, 64)
+  const characterId = nullableStr(o.characterId, `${field}.characterId`, 64)
+  if (Boolean(relatedTermId) === Boolean(characterId)) {
+    throw new Error(`Invalid ${field}: expected a term or a character`)
+  }
+  return {
+    relatedTermId,
+    characterId,
+    note: (optStr(o.note, `${field}.note`, 500) ?? '').trim()
+  }
+}
+
 export function parseTerm(value: unknown): TermInput {
   const o = obj(value, 'term')
   const category = str(o.category, 'category', 50).trim()
@@ -282,7 +298,8 @@ export function parseTerm(value: unknown): TermInput {
     category,
     description: optStr(o.description, 'description', 5000) ?? '',
     aliases: [...new Set(aliases)],
-    preferredForm: (optStr(o.preferredForm, 'preferredForm', 200) ?? '').trim()
+    preferredForm: (optStr(o.preferredForm, 'preferredForm', 200) ?? '').trim(),
+    links: o.links === undefined ? [] : arr(o.links, 'links', 200).map(parseTermLink)
   }
 }
 

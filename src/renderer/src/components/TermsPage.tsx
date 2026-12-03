@@ -1,21 +1,36 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BookOpen, Check, Pencil, Plus, SearchCheck, Trash2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  Pencil,
+  Plus,
+  SearchCheck,
+  Trash2,
+  X
+} from 'lucide-react'
 import type {
   ID,
   ScriptIssue,
   ScriptLine,
   ScriptLineDraft,
+  SearchResult,
   Term,
   TermCategory,
-  TermInput
+  TermInput,
+  TermLinkInput
 } from '../../../shared/types'
-import { TERM_CATEGORIES } from '../../../shared/types'
+import { FIELD_KIND, TERM_CATEGORIES } from '../../../shared/types'
 import type { MessageKey } from '../../../shared/messages'
 import { useT } from '../stores/settings'
+import { KIND_KEY, resultLabel } from '../stores/search'
+import { useNav } from '../stores/nav'
 import { useTerms } from '../stores/terms'
 import { useWorkspace } from '../stores/workspace'
 import { countTermUsage, RULE_NAME, RULE_SEVERITY, SCRIPT_RULES, type RuleId } from '../utils/lint'
+import { MatchSnippet } from './SearchPanel'
 
 const CATEGORY_KEY: Record<TermCategory, MessageKey> = {
   person: 'term.category.person',
@@ -28,8 +43,23 @@ const CATEGORY_KEY: Record<TermCategory, MessageKey> = {
 
 const CUSTOM = '__custom__'
 const TERM_RULES: readonly RuleId[] = ['termAlias', 'termCase']
+const TERM_TARGET = 'term:'
+const CHARACTER_TARGET = 'character:'
 
 type Editing = { mode: 'new'; category: string } | { mode: 'edit'; term: Term } | null
+
+/** One link as the references column shows it: from the selected entry, or to it from another. */
+interface LinkRow {
+  id: ID
+  name: string
+  /** Category of the linked entry; "Characters" for a character. */
+  kind: string
+  note: string
+  /** out: a link from the selected entry; in: a link to it from another entry. */
+  direction: 'out' | 'in'
+  /** A glossary entry to open; null for characters, which have no page of their own. */
+  target: ID | null
+}
 
 const splitAliases = (text: string): string[] => [
   ...new Set(
@@ -39,6 +69,27 @@ const splitAliases = (text: string): string[] => [
       .filter(Boolean)
   )
 ]
+
+const linkKey = (link: TermLinkInput): string =>
+  link.relatedTermId
+    ? `${TERM_TARGET}${link.relatedTermId}`
+    : link.characterId
+      ? `${CHARACTER_TARGET}${link.characterId}`
+      : ''
+
+const linkOf = (key: string): Pick<TermLinkInput, 'relatedTermId' | 'characterId'> =>
+  key.startsWith(TERM_TARGET)
+    ? { relatedTermId: key.slice(TERM_TARGET.length), characterId: null }
+    : key.startsWith(CHARACTER_TARGET)
+      ? { relatedTermId: null, characterId: key.slice(CHARACTER_TARGET.length) }
+      : { relatedTermId: null, characterId: null }
+
+const isCategory = (category: string): category is TermCategory =>
+  (TERM_CATEGORIES as readonly string[]).includes(category)
+
+/** An entry's own link points right; a link from another entry points left. */
+const directionIcon = (direction: 'out' | 'in'): React.JSX.Element =>
+  direction === 'in' ? <ArrowLeft /> : <ArrowRight />
 
 /** The project's glossary: terms, their accepted spellings, and where the script deviates. */
 export function TermsPage({
@@ -58,6 +109,7 @@ export function TermsPage({
   const terms = useTerms((s) => s.terms)
   const load = useTerms((s) => s.load)
   const removeTerm = useTerms((s) => s.remove)
+  const selectedId = useTerms((s) => s.focusId)
   const [editing, setEditing] = useState<Editing>(null)
   const [query, setQuery] = useState('')
   // Results belong to the project they were computed for and are hidden when it changes.
@@ -65,10 +117,32 @@ export function TermsPage({
   const [deviations, setDeviations] = useState<{ projectId: ID; issues: ScriptIssue[] } | null>(
     null
   )
+  const [mentionState, setMentions] = useState<{
+    id: ID
+    projectId: ID
+    items: SearchResult[]
+  } | null>(null)
 
   useEffect(() => {
     if (projectId) void load(projectId)
   }, [projectId, load])
+
+  const selected = terms.find((x) => x.id === selectedId) ?? null
+
+  // Mentions are read from the saved project, so they are read again after every term change.
+  useEffect(() => {
+    if (!selectedId || !projectId) return
+    let current = true
+    void useTerms
+      .getState()
+      .references(selectedId)
+      .then((items) => {
+        if (current) setMentions({ id: selectedId, projectId, items })
+      })
+    return () => {
+      current = false
+    }
+  }, [selectedId, projectId, terms])
 
   const loadLines = async (): Promise<ScriptLine[]> => {
     const id = useWorkspace.getState().activeProjectId
@@ -120,9 +194,79 @@ export function TermsPage({
   }, [terms, query])
 
   const categoryLabel = (category: string): string =>
-    (TERM_CATEGORIES as readonly string[]).includes(category)
-      ? t(CATEGORY_KEY[category as TermCategory])
-      : category
+    isCategory(category) ? t(CATEGORY_KEY[category]) : category
+
+  // Links of the selected entry in both directions: the ones it carries, and the ones pointing at it.
+  const links = useMemo<LinkRow[]>(() => {
+    if (!selected) return []
+    const kindOf = (category: string): string =>
+      isCategory(category) ? t(CATEGORY_KEY[category]) : category
+    const termById = new Map(terms.map((x) => [x.id, x]))
+    return [
+      ...selected.links.map((l) => {
+        const target = l.relatedTermId ? termById.get(l.relatedTermId) : undefined
+        return {
+          id: l.id,
+          name: target?.name ?? characters.find((c) => c.id === l.characterId)?.name ?? '?',
+          kind: target ? kindOf(target.category) : t('search.kind.characters'),
+          note: l.note,
+          direction: 'out' as const,
+          target: target?.id ?? null
+        }
+      }),
+      ...terms.flatMap((other) =>
+        other.links
+          .filter((l) => l.relatedTermId === selected.id)
+          .map((l) => ({
+            id: l.id,
+            name: other.name,
+            kind: kindOf(other.category),
+            note: l.note,
+            direction: 'in' as const,
+            target: other.id
+          }))
+      )
+    ]
+  }, [selected, terms, characters, t])
+
+  const mentions =
+    mentionState && mentionState.id === selectedId && mentionState.projectId === projectId
+      ? mentionState.items
+      : null
+  const mentionGroups = useMemo(() => {
+    const out: Array<{ key: string; title: string; items: SearchResult[] }> = []
+    for (const r of mentions ?? []) {
+      // Outside the script, results group by the part of the project they belong to.
+      const key = r.chapterId ?? FIELD_KIND[r.field]
+      const last = out[out.length - 1]
+      if (last?.key === key) last.items.push(r)
+      else
+        out.push({
+          key,
+          title: r.chapterTitle || t(KIND_KEY[FIELD_KIND[r.field]]),
+          items: [r]
+        })
+    }
+    return out
+  }, [mentions, t])
+
+  const openReference = async (r: SearchResult): Promise<void> => {
+    if (r.termId) {
+      useTerms.getState().focus(r.termId)
+      return
+    }
+    if (r.field === 'outline') {
+      useNav.getState().setPage('outline')
+      return
+    }
+    if (!r.chapterId) return
+    await openChapter(r.sceneId ?? r.chapterId)
+    if (r.lineId) requestFocusLine(r.lineId)
+    onOpenScene()
+  }
+  const canOpen = (r: SearchResult): boolean =>
+    Boolean(r.termId) || r.field === 'outline' || Boolean(r.chapterId)
+
   const open = async (issue: ScriptIssue): Promise<void> => {
     await openChapter(issue.chapterId)
     if (issue.lineId) requestFocusLine(issue.lineId)
@@ -167,8 +311,17 @@ export function TermsPage({
               </h3>
               <ul>
                 {list.map((term) => (
-                  <li key={term.id} className="term-item">
-                    <div className="term-main">
+                  <li
+                    key={term.id}
+                    className={`term-item ${term.id === selectedId ? 'selected' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="term-main"
+                      title={t('term.openReferences')}
+                      aria-pressed={term.id === selectedId}
+                      onClick={() => useTerms.getState().focus(term.id)}
+                    >
                       <span className="term-name">{term.name}</span>
                       {term.preferredForm && term.preferredForm !== term.name && (
                         <span className="term-preferred">→ {term.preferredForm}</span>
@@ -185,7 +338,7 @@ export function TermsPage({
                         </span>
                       )}
                       {term.description && <span className="term-desc">{term.description}</span>}
-                    </div>
+                    </button>
                     <span className="row-actions always">
                       <button
                         type="button"
@@ -215,6 +368,22 @@ export function TermsPage({
             </section>
           ))}
         </div>
+        {selected && (
+          <TermReferences
+            category={categoryLabel(selected.category)}
+            links={links}
+            aliases={selected.aliases}
+            description={selected.description}
+            name={selected.name}
+            groups={mentionGroups}
+            loading={mentions === null}
+            count={mentions?.length ?? 0}
+            canOpen={canOpen}
+            onOpen={(r) => void openReference(r)}
+            onFocus={(id) => useTerms.getState().focus(id)}
+            onClose={() => useTerms.getState().focus(null)}
+          />
+        )}
         <aside className="terms-side">
           <h3 className="flow-side-title">
             <SearchCheck />
@@ -253,6 +422,127 @@ export function TermsPage({
   )
 }
 
+/** One glossary entry: its links to other entries and characters, and where it is mentioned. */
+function TermReferences({
+  name,
+  category,
+  aliases,
+  description,
+  links,
+  groups,
+  loading,
+  count,
+  canOpen,
+  onOpen,
+  onFocus,
+  onClose
+}: {
+  name: string
+  category: string
+  aliases: string[]
+  description: string
+  links: LinkRow[]
+  groups: Array<{ key: string; title: string; items: SearchResult[] }>
+  loading: boolean
+  count: number
+  canOpen(r: SearchResult): boolean
+  onOpen(r: SearchResult): void
+  onFocus(id: ID): void
+  onClose(): void
+}): React.JSX.Element {
+  const t = useT()
+  return (
+    <section className="term-refs" aria-label={name}>
+      <header className="term-refs-head">
+        <h3>
+          {name}
+          <span className="muted-inline">{category}</span>
+        </h3>
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('common.close')}
+          aria-label={t('common.close')}
+          onClick={onClose}
+        >
+          <X />
+        </button>
+        {aliases.length > 0 && (
+          <span className="term-aliases">
+            {t('term.aliasesLabel')}
+            {aliases.join('、')}
+          </span>
+        )}
+        {description && <p className="term-desc">{description}</p>}
+      </header>
+      <h4 className="term-section-title">{t('term.links.title')}</h4>
+      {links.length === 0 && <p className="muted">{t('term.links.empty')}</p>}
+      <ul className="term-links">
+        {links.map((link) => {
+          const target = link.target
+          return (
+            <li key={link.id}>
+              {target ? (
+                <button type="button" className="term-link" onClick={() => onFocus(target)}>
+                  {directionIcon(link.direction)}
+                  <span>{link.name}</span>
+                  <span className="muted-inline">{link.kind}</span>
+                  {link.note && <span className="term-link-note">{link.note}</span>}
+                </button>
+              ) : (
+                <span className="term-link">
+                  {directionIcon(link.direction)}
+                  <span>{link.name}</span>
+                  <span className="muted-inline">{link.kind}</span>
+                  {link.note && <span className="term-link-note">{link.note}</span>}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <h4 className="term-section-title">
+        {t('term.references.title')}
+        <span className="muted-inline">{loading ? '' : count}</span>
+      </h4>
+      {loading ? (
+        <p className="muted">{t('search.searching')}</p>
+      ) : count === 0 ? (
+        <p className="muted">{t('term.references.empty')}</p>
+      ) : (
+        <ul className="search-results">
+          {groups.map((group) => (
+            <li key={group.key} className="search-group">
+              <div className="search-group-title">{group.title}</div>
+              <ul>
+                {group.items.map((r, i) => (
+                  <li key={i}>
+                    {canOpen(r) ? (
+                      <button type="button" className="search-result" onClick={() => onOpen(r)}>
+                        <span className="search-field">{resultLabel(r, t)}</span>
+                        <span className="search-snippet">
+                          <MatchSnippet content={r.content} start={r.matchStart} end={r.matchEnd} />
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="search-result">
+                        <span className="search-field">{resultLabel(r, t)}</span>
+                        <span className="search-snippet">
+                          <MatchSnippet content={r.content} start={r.matchStart} end={r.matchEnd} />
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function TermForm({
   initial,
   defaultCategory,
@@ -265,10 +555,10 @@ function TermForm({
   const t = useT()
   const createTerm = useTerms((s) => s.create)
   const updateTerm = useTerms((s) => s.update)
-  const builtIn = (TERM_CATEGORIES as readonly string[]).includes(
-    initial?.category ?? defaultCategory
-  )
-  const [form, setForm] = useState<TermInput>({
+  const terms = useTerms((s) => s.terms)
+  const characters = useWorkspace((s) => s.characters)
+  const builtIn = isCategory(initial?.category ?? defaultCategory)
+  const [form, setForm] = useState<Omit<TermInput, 'links'>>({
     name: initial?.name ?? '',
     category: initial?.category ?? defaultCategory,
     description: initial?.description ?? '',
@@ -277,6 +567,14 @@ function TermForm({
   })
   const [aliases, setAliases] = useState((initial?.aliases ?? []).join('、'))
   const [customCategory, setCustomCategory] = useState(builtIn ? '' : form.category)
+  // A row without a target is dropped on save.
+  const [links, setLinks] = useState<TermLinkInput[]>(() =>
+    (initial?.links ?? []).map((l) => ({
+      relatedTermId: l.relatedTermId,
+      characterId: l.characterId,
+      note: l.note
+    }))
+  )
   const [saving, setSaving] = useState(false)
 
   const submit = async (e: React.FormEvent): Promise<void> => {
@@ -289,7 +587,10 @@ function TermForm({
       name: form.name.trim(),
       category,
       aliases: splitAliases(aliases),
-      preferredForm: form.preferredForm.trim()
+      preferredForm: form.preferredForm.trim(),
+      links: links
+        .filter((l) => l.relatedTermId || l.characterId)
+        .map((l) => ({ ...l, note: l.note.trim() }))
     }
     if (!input.category) {
       setSaving(false)
@@ -367,6 +668,79 @@ function TermForm({
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
           />
         </label>
+        <div className="form-field">
+          <span>{t('term.links.title')}</span>
+          <ul className="term-link-edit">
+            {links.map((link, i) => {
+              // A target chosen in another row is left out, so none is linked twice.
+              const taken = new Set(links.filter((_, j) => j !== i).map(linkKey))
+              return (
+                <li key={i}>
+                  <select
+                    value={linkKey(link)}
+                    aria-label={t('term.links.title')}
+                    onChange={(e) =>
+                      setLinks((ls) =>
+                        ls.map((x, j) =>
+                          j === i ? { ...linkOf(e.target.value), note: x.note } : x
+                        )
+                      )
+                    }
+                  >
+                    <option value="">{t('term.links.pick')}</option>
+                    <optgroup label={t('term.title')}>
+                      {terms
+                        .filter((x) => x.id !== initial?.id && !taken.has(`${TERM_TARGET}${x.id}`))
+                        .map((x) => (
+                          <option key={x.id} value={`${TERM_TARGET}${x.id}`}>
+                            {x.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                    <optgroup label={t('search.kind.characters')}>
+                      {characters
+                        .filter((c) => !taken.has(`${CHARACTER_TARGET}${c.id}`))
+                        .map((c) => (
+                          <option key={c.id} value={`${CHARACTER_TARGET}${c.id}`}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </optgroup>
+                  </select>
+                  <input
+                    value={link.note}
+                    maxLength={500}
+                    placeholder={t('term.links.notePlaceholder')}
+                    onChange={(e) =>
+                      setLinks((ls) =>
+                        ls.map((x, j) => (j === i ? { ...x, note: e.target.value } : x))
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn danger"
+                    title={t('common.delete')}
+                    aria-label={t('common.delete')}
+                    onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <button
+            type="button"
+            className="ghost term-link-add"
+            onClick={() =>
+              setLinks((ls) => [...ls, { relatedTermId: null, characterId: null, note: '' }])
+            }
+          >
+            <Plus />
+            {t('term.links.add')}
+          </button>
+        </div>
         <div className="row-actions modal-actions">
           <button type="button" onClick={onClose}>
             <X />

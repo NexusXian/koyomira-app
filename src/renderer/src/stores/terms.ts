@@ -1,15 +1,20 @@
 import { create } from 'zustand'
-import type { ID, Term, TermInput } from '../../../shared/types'
+import type { ID, SearchResult, Term, TermInput } from '../../../shared/types'
 import { useWorkspace } from './workspace'
 
 interface TermsState {
   terms: Term[]
   /** Project the list belongs to; null until a project is opened. */
   projectId: ID | null
+  /** Entry whose references the glossary page shows; null when none is selected. */
+  focusId: ID | null
   load(projectId: ID): Promise<void>
   create(input: TermInput): Promise<boolean>
   update(id: ID, input: TermInput): Promise<boolean>
   remove(id: ID): Promise<void>
+  focus(id: ID | null): void
+  /** Where the saved project mentions the term; pending edits are flushed first. */
+  references(id: ID): Promise<SearchResult[]>
 }
 
 /** Shows the error in the app's error bar. */
@@ -30,6 +35,7 @@ export const useTerms = create<TermsState>((set, get) => {
   return {
     terms: [],
     projectId: null,
+    focusId: null,
 
     load: async (projectId) => {
       try {
@@ -59,7 +65,22 @@ export const useTerms = create<TermsState>((set, get) => {
     remove: (id) =>
       guarded(async () => {
         await window.api.terms.remove(id)
-        set((s) => ({ terms: s.terms.filter((x) => x.id !== id) }))
-      }).then(() => {})
+        set((s) => ({
+          terms: s.terms.filter((x) => x.id !== id),
+          focusId: s.focusId === id ? null : s.focusId
+        }))
+      }).then(() => {}),
+
+    focus: (id) => set({ focusId: id }),
+
+    references: async (id) => {
+      try {
+        if (!(await useWorkspace.getState().flush())) return []
+        return await window.api.terms.references(id)
+      } catch (err) {
+        reportError(err)
+        return []
+      }
+    }
   }
 })

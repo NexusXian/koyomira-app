@@ -24,6 +24,7 @@ import type {
   SnapshotReason,
   Snippet,
   Term,
+  TermLink,
   Variable,
   VariableType
 } from '../../shared/types'
@@ -301,7 +302,27 @@ export interface TermRow {
   version: number
 }
 
-export function toTerm(r: TermRow): Term {
+export interface TermLinkRow {
+  id: string
+  term_id: string
+  related_term_id: string | null
+  character_id: string | null
+  note: string
+  created_at: number
+}
+
+export function toTermLink(r: TermLinkRow): TermLink {
+  return {
+    id: r.id,
+    termId: r.term_id,
+    relatedTermId: r.related_term_id,
+    characterId: r.character_id,
+    note: r.note,
+    createdAt: r.created_at
+  }
+}
+
+export function toTerm(r: TermRow, links: TermLinkRow[]): Term {
   return {
     id: r.id,
     projectId: r.project_id,
@@ -310,6 +331,7 @@ export function toTerm(r: TermRow): Term {
     description: r.description,
     aliases: JSON.parse(r.aliases) as string[],
     preferredForm: r.preferred_form,
+    links: links.map(toTermLink),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     version: r.version

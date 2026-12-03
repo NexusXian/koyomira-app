@@ -9,7 +9,7 @@ import type {
   PlotThreadInput,
   Project,
   ScriptLineDraft,
-  TermInput
+  TermLinkInput
 } from '../../shared/types'
 import { CHAPTER_STATUSES } from '../../shared/types'
 import { createAnnotation, listAnnotations } from './annotation.service'
@@ -30,7 +30,7 @@ import {
   parseVariable
 } from './parse'
 import { createProject, getProject, updateProject } from './project.service'
-import { createTerm, listTerms } from './term.service'
+import { createTerm, listTerms, setTermLinks } from './term.service'
 import { createThread, listThreads } from './thread.service'
 import { arr, nullableStr, obj, oneOf, optNatural, optStr, str, title } from './validate'
 import { createVariable, listVariables } from './variable.service'
@@ -39,9 +39,10 @@ export const PROJECT_FILE_EXTENSION = 'koyomira'
 const FORMAT = 'koyomira-project'
 // Version 2 adds variables, conditions/effects and ending/route markers; version 3 replaces volumes
 // with chapters; version 4 adds scene notes and status, goals, terms and plot threads; version 5
-// adds line annotations; version 6 separates narration from "no speaker". All import.
-const FORMAT_VERSION = 6
-const READABLE_VERSIONS = [1, 2, 3, 4, 5, 6]
+// adds line annotations; version 6 separates narration from "no speaker"; version 7 gives terms
+// ids and links between them and characters. All import.
+const FORMAT_VERSION = 7
+const READABLE_VERSIONS = [1, 2, 3, 4, 5, 6, 7]
 
 interface FileChapter {
   id: string
@@ -129,12 +130,19 @@ export function exportProject(projectId: string): string {
       routeName: c.routeName
     })),
     lines,
+    // Term links use the file's term and character ids, which import maps to the new ones.
     terms: listTerms(projectId).map((t) => ({
+      id: t.id,
       name: t.name,
       category: t.category,
       description: t.description,
       aliases: t.aliases,
-      preferredForm: t.preferredForm
+      preferredForm: t.preferredForm,
+      links: t.links.map((l) => ({
+        relatedTermId: l.relatedTermId,
+        characterId: l.characterId,
+        note: l.note
+      }))
     })),
     plotThreads: listThreads(projectId).map((t) => ({
       title: t.title,
@@ -225,8 +233,17 @@ function importDocument(json: string, options: ImportOptions = {}): Project {
     root.outline === null || root.outline === undefined
       ? null
       : str(root.outline, 'outline', OUTLINE_MAX_LENGTH)
-  const terms: TermInput[] =
-    root.terms === undefined ? [] : arr(root.terms, 'terms', 20_000).map(parseTerm)
+  // Files before version 7 carry no term ids; a random one still keys the mapping below.
+  const terms =
+    root.terms === undefined
+      ? []
+      : arr(root.terms, 'terms', 20_000).map((v, i) => {
+          const o = obj(v, `terms[${i}]`)
+          return {
+            id: o.id === undefined ? randomUUID() : id(o.id, `terms[${i}].id`),
+            input: parseTerm(v)
+          }
+        })
   const plotThreads: PlotThreadInput[] =
     root.plotThreads === undefined
       ? []
@@ -331,7 +348,32 @@ function importDocument(json: string, options: ImportOptions = {}): Project {
       )
     }
 
-    for (const t of terms) createTerm(project.id, t)
+    // Entries are created before their links, so a link may name an entry that comes later.
+    const termMap = new Map<string, string>()
+    for (const t of terms) {
+      termMap.set(
+        t.id,
+        createTerm(project.id, { ...t.input, links: [] }, options.preserveIds ? t.id : undefined).id
+      )
+    }
+    // A link whose entry or character is missing from the file is dropped.
+    for (const t of terms) {
+      const links = t.input.links.flatMap((l): TermLinkInput[] => {
+        const relatedTermId =
+          l.relatedTermId && l.relatedTermId !== t.id ? termMap.get(l.relatedTermId) : undefined
+        const characterId = l.characterId ? characterMap.get(l.characterId) : undefined
+        return relatedTermId || characterId
+          ? [
+              {
+                relatedTermId: relatedTermId ?? null,
+                characterId: characterId ?? null,
+                note: l.note
+              }
+            ]
+          : []
+      })
+      if (links.length) setTermLinks(termMap.get(t.id)!, links)
+    }
 
     // Only scenes can be jump targets; anything else in the file is dropped.
     const sceneIds = new Set(chapters.filter((c) => c.kind === 'scene').map((c) => c.id))

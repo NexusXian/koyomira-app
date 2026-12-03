@@ -28,7 +28,12 @@ import {
   removeProject,
   updateProject
 } from '../services/project.service'
-import { applyReplace, previewReplace, searchProject } from '../services/search.service'
+import {
+  applyReplace,
+  previewReplace,
+  searchProject,
+  termReferences
+} from '../services/search.service'
 import {
   createSnapshot,
   getSnapshot,
@@ -419,6 +424,7 @@ export function registerIpc(
     updateTerm(id(termId), parseTerm(input))
   )
   ipcMain.handle(IPC.termRemove, (_e, termId: unknown) => removeTerm(id(termId)))
+  ipcMain.handle(IPC.termReferences, (_e, termId: unknown) => termReferences(id(termId)))
 
   ipcMain.handle(IPC.threadList, (_e, projectId: unknown) => listThreads(id(projectId)))
   ipcMain.handle(IPC.threadCreate, (_e, projectId: unknown, input: unknown) =>

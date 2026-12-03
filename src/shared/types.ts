@@ -284,8 +284,12 @@ export type SearchField =
   | 'character.profile'
   | 'variable.name'
   | 'variable.description'
+  | 'term.name'
+  | 'term.aliases'
+  | 'term.description'
 
-export type SearchKind = 'lines' | 'chapters' | 'project' | 'outline' | 'characters' | 'variables'
+export type SearchKind =
+  'lines' | 'chapters' | 'project' | 'outline' | 'characters' | 'variables' | 'terms'
 
 export const SEARCH_KINDS: readonly SearchKind[] = [
   'lines',
@@ -293,7 +297,8 @@ export const SEARCH_KINDS: readonly SearchKind[] = [
   'project',
   'outline',
   'characters',
-  'variables'
+  'variables',
+  'terms'
 ]
 
 export const FIELD_KIND: Record<SearchField, SearchKind> = {
@@ -316,7 +321,10 @@ export const FIELD_KIND: Record<SearchField, SearchKind> = {
   'character.speechStyle': 'characters',
   'character.profile': 'characters',
   'variable.name': 'variables',
-  'variable.description': 'variables'
+  'variable.description': 'variables',
+  'term.name': 'terms',
+  'term.aliases': 'terms',
+  'term.description': 'terms'
 }
 
 export const REPLACEABLE_FIELDS: readonly SearchField[] = [
@@ -360,6 +368,8 @@ export interface SearchResult {
   speaker?: string
   /** Dialogue line without a speaker, marked as narration. */
   narration?: boolean
+  /** The glossary entry a term field belongs to. */
+  termId?: ID
   field: SearchField
   /** Full text of the searched field. */
   content: string
@@ -441,6 +451,24 @@ export interface Term extends BaseEntity {
   aliases: string[]
   /** The spelling to use everywhere; the name when empty. */
   preferredForm: string
+  /** Entries and characters this term points at; the terms pointing at it carry their own links. */
+  links: TermLink[]
+}
+
+export interface TermLink {
+  id: ID
+  termId: ID
+  relatedTermId: ID | null
+  characterId: ID | null
+  note: string
+  createdAt: number
+}
+
+export interface TermLinkInput {
+  /** Exactly one of the two targets is set. */
+  relatedTermId: ID | null
+  characterId: ID | null
+  note: string
 }
 
 export interface TermInput {
@@ -449,6 +477,7 @@ export interface TermInput {
   description: string
   aliases: string[]
   preferredForm: string
+  links: TermLinkInput[]
 }
 
 export const TERM_CATEGORIES = [

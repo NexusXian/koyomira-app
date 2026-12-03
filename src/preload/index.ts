@@ -77,7 +77,8 @@ const api: KoyomiraApi = {
     list: (projectId) => ipcRenderer.invoke(IPC.termList, projectId),
     create: (projectId, input) => ipcRenderer.invoke(IPC.termCreate, projectId, input),
     update: (id, input) => ipcRenderer.invoke(IPC.termUpdate, id, input),
-    remove: (id) => ipcRenderer.invoke(IPC.termRemove, id)
+    remove: (id) => ipcRenderer.invoke(IPC.termRemove, id),
+    references: (id) => ipcRenderer.invoke(IPC.termReferences, id)
   },
   threads: {
     list: (projectId) => ipcRenderer.invoke(IPC.threadList, projectId),
