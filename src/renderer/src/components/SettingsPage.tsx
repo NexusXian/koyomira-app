@@ -7,6 +7,7 @@ import { BackupSettings } from './BackupSettings'
 import { AISettings } from './AISettings'
 import { CloudSettings } from './CloudSettings'
 import { ShortcutSettings } from './ShortcutSettings'
+import { UpdateSettings } from './UpdateSettings'
 
 export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Element {
   const t = useT()
@@ -53,6 +54,8 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
       <BackupSettings />
 
       <ShortcutSettings />
+
+      <UpdateSettings />
     </main>
   )
 }

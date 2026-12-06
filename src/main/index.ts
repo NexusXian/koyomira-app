@@ -12,6 +12,7 @@ import { markDirty, runAutoSnapshots, startAutoSnapshots, stopAutoSnapshots } fr
 import { startAutoBackup, stopAutoBackup, syncAutoBackupSettings } from './backup'
 import { restoreCloudSession } from './cloud/sync'
 import { listSystemFonts } from './fonts'
+import { isInstallingUpdate, startUpdater, stopUpdater, syncUpdaterSettings } from './updater'
 
 // Keep the existing userData folder after the display name changed to Koyomira.
 if (app.getPath('userData') === join(app.getPath('appData'), app.name)) {
@@ -68,10 +69,11 @@ function createWindow(): void {
 }
 
 // Before closing, the renderer writes any pending debounced edits to the database.
+// An update install is the exception: it has saved already, and its installer is running.
 function guardClose(win: BrowserWindow): void {
   let closing = false
   win.on('close', (event) => {
-    if (closing) return
+    if (closing || isInstallingUpdate()) return
     event.preventDefault()
 
     const contents = win.webContents
@@ -117,10 +119,12 @@ app.whenReady().then(() => {
   registerIpc(markDirty, () => {
     buildMenu()
     syncAutoBackupSettings()
+    syncUpdaterSettings()
   })
   buildMenu()
   startAutoSnapshots()
   startAutoBackup()
+  startUpdater()
   // Scan fonts in the background so the settings picker opens instantly.
   void listSystemFonts()
 
@@ -140,6 +144,7 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
   stopAutoSnapshots()
   stopAutoBackup()
+  stopUpdater()
   runAutoSnapshots()
   closeDb()
 })

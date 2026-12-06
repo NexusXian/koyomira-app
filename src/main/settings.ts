@@ -22,6 +22,7 @@ import {
   type ThemeSetting
 } from '../shared/settings'
 import { AI_LIMITS, AI_REASONING_EFFORTS, type AIConfig } from '../shared/ai'
+import { UPDATE_CHANNELS } from '../shared/updater'
 
 let current: AppSettings = { ...DEFAULT_SETTINGS }
 
@@ -120,7 +121,8 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
           ? (backup.retentionCount as number)
           : base.autoBackup.retentionCount
     },
-    ai: sanitizeAI(ai, base.ai)
+    ai: sanitizeAI(ai, base.ai),
+    updateChannel: choice(o.updateChannel, UPDATE_CHANNELS, base.updateChannel)
   }
 }
 

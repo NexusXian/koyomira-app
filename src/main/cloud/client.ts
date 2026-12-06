@@ -125,7 +125,7 @@ export async function restoreSession(): Promise<void> {
 export async function send<T>(
   path: string,
   init: RequestInit,
-  options: { auth?: boolean; retry?: boolean; cookie?: string } = {}
+  options: { auth?: boolean; retry?: boolean; cookie?: string; timeoutMs?: number } = {}
 ): Promise<T> {
   const auth = options.auth ?? true
   if (auth && !accessToken && !(await refreshSession())) {
@@ -141,7 +141,7 @@ export async function send<T>(
     response = await fetch(endpoint(path), {
       ...init,
       headers,
-      signal: AbortSignal.timeout(60_000)
+      signal: AbortSignal.timeout(options.timeoutMs ?? 60_000)
     })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {

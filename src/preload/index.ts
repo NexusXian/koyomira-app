@@ -3,6 +3,7 @@ import { IPC, type KoyomiraApi, type MenuCommand } from '../shared/api'
 import type { AIStreamEnvelope } from '../shared/ai'
 import type { CloudStatus } from '../shared/cloud'
 import type { TeamLocalState } from '../shared/team'
+import type { UpdateState } from '../shared/updater'
 
 const api: KoyomiraApi = {
   platform: process.platform,
@@ -226,6 +227,17 @@ const api: KoyomiraApi = {
   },
   fonts: {
     list: (refresh) => ipcRenderer.invoke(IPC.fontsList, refresh === true)
+  },
+  updater: {
+    state: () => ipcRenderer.invoke(IPC.updaterState),
+    check: () => ipcRenderer.invoke(IPC.updaterCheck),
+    download: () => ipcRenderer.invoke(IPC.updaterDownload),
+    install: () => ipcRenderer.invoke(IPC.updaterInstall),
+    onState: (callback) => {
+      const listener = (_e: Electron.IpcRendererEvent, state: UpdateState): void => callback(state)
+      ipcRenderer.on(IPC.updaterEvent, listener)
+      return () => ipcRenderer.removeListener(IPC.updaterEvent, listener)
+    }
   },
   app: {
     onFlushRequest: (handler) => {

@@ -42,6 +42,7 @@ import { SceneBoard } from './components/SceneBoard'
 import { SceneTabs } from './components/SceneTabs'
 import { ScriptEditor } from './components/ScriptEditor'
 import { SettingsPage } from './components/SettingsPage'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { SidebarTree } from './components/SidebarTree'
 import { SnippetPanel } from './components/SnippetPanel'
 import { SnapshotPanel } from './components/SnapshotPanel'
@@ -73,6 +74,7 @@ import { useSettings, useT } from './stores/settings'
 import { useTerms } from './stores/terms'
 import { useThreads } from './stores/threads'
 import { useTeam } from './stores/team'
+import { useUpdater } from './stores/updater'
 import { promptNewProject, useWorkspace } from './stores/workspace'
 import { stepUiScale } from '../../shared/settings'
 
@@ -183,13 +185,21 @@ function App(): React.JSX.Element {
       setInitialized(true)
       useOnboarding.getState().showWelcome()
     })
-    return window.api.app.onFlushRequest(async () => {
+    const stopUpdates = window.api.updater.onState((next) =>
+      useUpdater.setState({ state: next, loaded: true })
+    )
+    void useUpdater.getState().load()
+    const stopFlush = window.api.app.onFlushRequest(async () => {
       const [lines, outline] = await Promise.all([
         useWorkspace.getState().flush(),
         useOutline.getState().flush()
       ])
       return lines && outline
     })
+    return () => {
+      stopUpdates()
+      stopFlush()
+    }
   }, [])
 
   // Teams belong to the signed-in account; they reload whenever the account changes.
@@ -372,6 +382,7 @@ function App(): React.JSX.Element {
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
       {joinOpen && <JoinTeamDialog onClose={() => setJoinOpen(false)} />}
       {branchOpen && <BranchManager onClose={() => setBranchOpen(false)} />}
+      <UpdatePrompt />
       <PromptDialog />
       <CommandPalette key={paletteSession} />
     </div>
@@ -385,6 +396,9 @@ function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
   const user = useCloud((s) => s.status.user)
+  const updateStatus = useUpdater((s) => s.state.status)
+  const updateWaiting = updateStatus === 'available' || updateStatus === 'downloaded'
+  const settingsLabel = t(updateWaiting ? 'settings.openWithUpdate' : 'settings.open')
   return (
     <>
       <WorkspaceSwitcher onOpen={() => setPage('script')} />
@@ -424,10 +438,12 @@ function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX
           <button
             className={`icon-btn settings-btn ${page === 'settings' ? 'active' : ''}`}
             onClick={() => setPage((p) => (p === 'settings' ? 'script' : 'settings'))}
-            title={t('settings.open')}
+            title={settingsLabel}
+            aria-label={settingsLabel}
           >
             <Settings />
             {t('settings.open')}
+            {updateWaiting && <span className="settings-badge" aria-hidden="true" />}
           </button>
           <HelpButton />
           <button

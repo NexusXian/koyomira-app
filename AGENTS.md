@@ -1,6 +1,6 @@
 # Koyomira
 
-Local-only visual-novel script editor. Electron + React 19 + TypeScript, built with electron-vite, pnpm. AI features use user-configured providers and run in the main process; there is no cloud sync.
+Visual-novel script editor. Electron + React 19 + TypeScript, built with electron-vite, pnpm. Projects are stored locally in SQLite; signed-in users can sync them and work in team workspaces through the backend configured by `MAIN_VITE_CLOUD_BASE_URL`. AI features use user-configured providers and run in the main process.
 
 ## Commands
 
@@ -30,7 +30,7 @@ Local-only visual-novel script editor. Electron + React 19 + TypeScript, built w
 
 ## UI conventions
 
-- All UI text goes through `useT()` / `t()` with keys in `src/shared/messages.ts`. Add every key to `zh` (the source of the key type) and to `en` and `ja`; `typecheck` fails if one is missing. Don't hard-code UI strings.
+- All UI text goes through `useT()` / `t()` with keys in `src/shared/messages.ts`. Add every key to `zh` (the source of the key type) and to `en`, `ja` and `ru`; `typecheck` fails if one is missing. Don't hard-code UI strings.
 - `window.prompt()` throws in Electron. Use `askText()` from `stores/prompt.ts`. `window.confirm` works.
 - Styling is plain CSS: design tokens (palettes, editor paper, density, light and dark) live in `src/renderer/src/assets/theme.css`, everything else in `main.css` next to it. A palette block sets the seeds and the default block derives borders, hover tints and selection from them. On macOS the window uses `vibrancy` with a transparent background (`.platform-darwin`), so frosted-glass panels need semi-transparent backgrounds.
 

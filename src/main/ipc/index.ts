@@ -189,6 +189,7 @@ import {
   teamShareProject,
   teamSync
 } from '../team/sync'
+import { checkForUpdates, downloadUpdate, getUpdateState, installUpdate } from '../updater'
 
 const DIRECTIONS: readonly MoveDirection[] = ['up', 'down']
 const PROJECT_ROLES: readonly TeamProjectRole[] = ['writer', 'reviewer']
@@ -388,6 +389,11 @@ export function registerIpc(
     restoreBackup(e.sender, backupName(name, 'name'))
   )
   ipcMain.handle(IPC.backupOpenFolder, () => openBackupsFolder())
+
+  ipcMain.handle(IPC.updaterState, () => getUpdateState())
+  ipcMain.handle(IPC.updaterCheck, () => checkForUpdates(false))
+  ipcMain.handle(IPC.updaterDownload, () => downloadUpdate())
+  ipcMain.handle(IPC.updaterInstall, (e) => installUpdate(e.sender))
 
   ipcMain.handle(IPC.outlineGet, (_e, projectId: unknown) => getOutline(id(projectId)))
   ipcMain.handle(IPC.outlineSave, (_e, projectId: unknown, content: unknown) =>

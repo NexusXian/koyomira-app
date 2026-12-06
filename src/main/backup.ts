@@ -1,13 +1,13 @@
-import { app, ipcMain, shell, type WebContents } from 'electron'
+import { app, shell, type WebContents } from 'electron'
 import Database from 'better-sqlite3'
 import { copyFileSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync } from 'fs'
 import { basename, join } from 'path'
-import { IPC, type BackupInfo, type BackupKind, type BackupStatus } from '../shared/api'
+import type { BackupInfo, BackupKind, BackupStatus } from '../shared/api'
 import { closeDb, getDb, initDb, lockDb, unlockDb } from './db/client'
+import { requestFlush } from './flush'
 import { getSettings } from './settings'
 
 const INITIAL_DELAY_MS = 5000
-const FLUSH_TIMEOUT_MS = 5000
 
 const PREFIX: Record<BackupKind, string> = {
   auto: 'koyomira-auto-',
@@ -142,26 +142,6 @@ function verifyBackup(path: string): void {
   } finally {
     conn.close()
   }
-}
-
-function requestFlush(contents: WebContents): Promise<boolean> {
-  if (contents.isDestroyed()) return Promise.resolve(false)
-  return new Promise((resolve) => {
-    let settled = false
-    const onResult = (event: Electron.IpcMainEvent, ok: unknown): void => {
-      if (event.sender === contents) finish(ok === true)
-    }
-    const finish = (ok: boolean): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      ipcMain.removeListener(IPC.flushResult, onResult)
-      resolve(ok)
-    }
-    const timer = setTimeout(() => finish(false), FLUSH_TIMEOUT_MS)
-    ipcMain.on(IPC.flushResult, onResult)
-    contents.send(IPC.flushRequest)
-  })
 }
 
 /** The original file is untouched until the swap, so a failure reopens it as-is. */

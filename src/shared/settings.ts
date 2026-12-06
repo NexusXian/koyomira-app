@@ -1,4 +1,5 @@
 import { DEFAULT_AI_CONFIG, type AIConfig } from './ai'
+import type { UpdateChannel } from './updater'
 
 export type ThemeSetting = 'system' | 'light' | 'dark'
 export type Language = 'zh-CN' | 'en' | 'ja' | 'ru'
@@ -164,6 +165,7 @@ export interface AppSettings {
   onboarding: OnboardingSettings
   autoBackup: BackupSettings
   ai: AIConfig
+  updateChannel: UpdateChannel
 }
 
 /** Settings to change. `onboarding` may list single fields; the others keep their saved value. */
@@ -194,7 +196,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   shortcuts: { ...DEFAULT_SHORTCUTS },
   onboarding: { ...DEFAULT_ONBOARDING },
   autoBackup: { ...DEFAULT_BACKUP },
-  ai: { ...DEFAULT_AI_CONFIG }
+  ai: { ...DEFAULT_AI_CONFIG },
+  updateChannel: 'stable'
 }
 
 const MODIFIERS = ['CmdOrCtrl', 'Ctrl', 'Meta', 'Alt', 'Shift']

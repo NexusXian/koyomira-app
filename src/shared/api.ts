@@ -43,6 +43,7 @@ import type {
 } from './types'
 import type { BranchDiffSummary, BranchMergeDetail, BranchMergePreview, LineDiff } from './diff'
 import type { AppSettings, SettingsPatch } from './settings'
+import type { UpdateState } from './updater'
 import type {
   CloudActionResult,
   CloudLoginInput,
@@ -237,6 +238,11 @@ export const IPC = {
   backupRestore: 'backup:restore',
   backupOpenFolder: 'backup:open-folder',
   fontsList: 'fonts:list',
+  updaterCheck: 'updater:check',
+  updaterDownload: 'updater:download',
+  updaterInstall: 'updater:install',
+  updaterState: 'updater:state',
+  updaterEvent: 'updater:event',
   flushRequest: 'app:flush-request',
   flushResult: 'app:flush-result',
   menuCommand: 'app:menu-command',
@@ -523,6 +529,16 @@ export interface KoyomiraApi {
   fonts: {
     /** Family names installed on the system, sorted; `refresh` rescans after a font install. */
     list(refresh?: boolean): Promise<string[]>
+  }
+  updater: {
+    state(): Promise<UpdateState>
+    /** Asks the main process to look for a newer release. */
+    check(): Promise<void>
+    download(): Promise<void>
+    /** Saves pending edits first; nothing is installed when that fails. */
+    install(): Promise<void>
+    /** Every state change. Returns an unsubscribe function. */
+    onState(callback: (state: UpdateState) => void): () => void
   }
   app: {
     /** Handler resolves true when the window may close. Returns an unsubscribe function. */
