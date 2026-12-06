@@ -91,6 +91,8 @@ interface WorkspaceState {
   createProject(title: string): Promise<void>
   renameProject(id: ID, title: string): Promise<void>
   removeProject(id: ID): Promise<void>
+  /** Closes the project when it is open, leaving its data untouched. */
+  closeProject(id: ID): Promise<void>
   openProject(id: ID): Promise<void>
   importProject(): Promise<boolean>
   exportProject(id: ID): Promise<void>
@@ -242,26 +244,30 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
         set((s) => ({ projects: s.projects.map((p) => (p.id === id ? project : p)) }))
       }).then(() => {}),
 
+    closeProject: (id) =>
+      guarded(async () => {
+        if (get().activeProjectId !== id) return
+        if (!(await get().flush())) return
+        set({
+          activeProjectId: null,
+          chapters: [],
+          characters: [],
+          variables: [],
+          activeChapterId: null,
+          tabs: [],
+          closedTabs: [],
+          lines: [],
+          snapshots: [],
+          branches: [],
+          activeBranchId: null,
+          branchDiff: null
+        })
+        localStorage.removeItem(TABS_PREFIX + id)
+      }).then(() => {}),
+
     removeProject: (id) =>
       guarded(async () => {
-        if (get().activeProjectId === id) {
-          if (!(await get().flush())) return
-          set({
-            activeProjectId: null,
-            chapters: [],
-            characters: [],
-            variables: [],
-            activeChapterId: null,
-            tabs: [],
-            closedTabs: [],
-            lines: [],
-            snapshots: [],
-            branches: [],
-            activeBranchId: null,
-            branchDiff: null
-          })
-          localStorage.removeItem(TABS_PREFIX + id)
-        }
+        await get().closeProject(id)
         useOutline.getState().discard(id)
         useHistory.getState().clear()
         await window.api.projects.remove(id)

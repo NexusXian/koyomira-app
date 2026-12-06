@@ -2,6 +2,9 @@ import { create } from 'zustand'
 
 export type Page =
   | 'script'
+  | 'team'
+  | 'account'
+  | 'login'
   | 'ai'
   | 'outline'
   | 'flow'

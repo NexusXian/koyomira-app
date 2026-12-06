@@ -71,6 +71,13 @@ export function optNatural(value: unknown, field: string): number | null | undef
   return value
 }
 
+export function positiveInt(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`Invalid ${field}: expected a positive integer`)
+  }
+  return value
+}
+
 const BACKUP_NAME = /^koyomira-(?:auto|manual|before-restore)-\d{4}-[0-9A-Za-z.-]+\.db$/
 const LEGACY_BACKUP_NAME = /^koyomira-\d{4}-[0-9A-Za-z.-]+\.db$/
 

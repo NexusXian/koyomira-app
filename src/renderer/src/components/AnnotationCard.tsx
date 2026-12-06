@@ -3,9 +3,11 @@ import { ArrowRight, Check, Link2, RotateCcw, Trash2 } from 'lucide-react'
 import type { MessageKey } from '../../../shared/messages'
 import type { Annotation, ID, ScriptLine, ScriptLineType } from '../../../shared/types'
 import { lineQuote, useAnnotations } from '../stores/annotations'
+import { useCloud } from '../stores/cloud'
 import { useT } from '../stores/settings'
 import { reportError } from '../stores/terms'
 import { useWorkspace } from '../stores/workspace'
+import { CloudAvatar } from './CloudAvatar'
 import { ScenePicker } from './ScenePicker'
 
 const TYPE_KEY = {
@@ -37,11 +39,14 @@ export function AnnotationCard({
   const update = useAnnotations((s) => s.update)
   const remove = useAnnotations((s) => s.remove)
   const toggleStatus = useAnnotations((s) => s.toggleStatus)
+  const user = useCloud((s) => s.status.user)
   const [picking, setPicking] = useState(false)
   const [lines, setLines] = useState<ScriptLine[] | null>(null)
 
   const done = annotation.status === 'done'
   const compact = Boolean(onLocate)
+  // Only other members' notes are signed; own and unattributed notes read as before.
+  const author = annotation.createdBy === user?.id ? '' : annotation.createdByName
 
   // The field is keyed by the version, so it shows the saved text once saving succeeds.
   const commit = (e: React.FocusEvent<HTMLTextAreaElement>): void => {
@@ -97,6 +102,14 @@ export function AnnotationCard({
           <ArrowRight />
         </button>
       ) : null}
+      {author && (
+        <span className="annotation-author">
+          <span className="annotation-author-avatar">
+            <CloudAvatar name={author} avatar={null} />
+          </span>
+          <span className="annotation-author-name">{author}</span>
+        </span>
+      )}
       <textarea
         key={annotation.version}
         className="annotation-body"

@@ -26,7 +26,6 @@ export interface CloudConflict {
 
 export interface CloudStatus {
   user: CloudUser | null
-  baseUrl: string
   syncing: boolean
   lastSyncAt: number | null
   message: string | null
@@ -35,22 +34,16 @@ export interface CloudStatus {
 }
 
 export interface CloudLoginInput {
-  baseUrl: string
   account: string
   password: string
 }
 
 export interface CloudRegisterInput {
-  baseUrl: string
   username: string
   email: string
   password: string
   confirmPassword: string
   code: string
-}
-
-export interface CloudConfigInput {
-  baseUrl: string
 }
 
 export interface CloudActionResult {

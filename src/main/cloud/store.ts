@@ -3,11 +3,8 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'path'
 import type { CloudUser } from '../../shared/cloud'
 
-const DEFAULT_BASE_URL = 'http://localhost:8080'
-
 interface CloudFile {
   version: 1
-  baseUrl: string
   user: CloudUser | null
   /** Base64 safeStorage ciphertext; null when the session is not persisted. */
   refreshToken: string | null
@@ -23,7 +20,6 @@ function filePath(): string {
 function emptyFile(): CloudFile {
   return {
     version: 1,
-    baseUrl: DEFAULT_BASE_URL,
     user: null,
     refreshToken: null,
     lastSyncAt: null
@@ -37,7 +33,6 @@ function read(): CloudFile {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<CloudFile>
     return {
       version: 1,
-      baseUrl: normalizeBaseUrl(parsed.baseUrl) ?? DEFAULT_BASE_URL,
       user: parseUser(parsed.user),
       refreshToken: typeof parsed.refreshToken === 'string' ? parsed.refreshToken : null,
       lastSyncAt:
@@ -74,7 +69,7 @@ function parseUser(value: unknown): CloudUser | null {
 }
 
 /** An http(s) origin with an optional path, without a trailing slash. */
-export function normalizeBaseUrl(value: unknown): string | null {
+function normalizeBaseUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const raw = value.trim()
   if (!raw) return null
@@ -89,18 +84,14 @@ export function normalizeBaseUrl(value: unknown): string | null {
   return `${url.origin}${url.pathname}`.replace(/\/+$/, '')
 }
 
-export function getBaseUrl(): string {
-  return read().baseUrl
-}
+const BASE_URL = (() => {
+  const baseUrl = normalizeBaseUrl(import.meta.env.MAIN_VITE_CLOUD_BASE_URL)
+  if (!baseUrl) throw new Error('MAIN_VITE_CLOUD_BASE_URL is not configured')
+  return baseUrl
+})()
 
-/** A changed server clears the account, since its tokens only belong to the old one. */
-export function setBaseUrl(value: string): void {
-  const baseUrl = normalizeBaseUrl(value)
-  if (!baseUrl) throw new Error('Invalid server address')
-  const file = read()
-  if (file.baseUrl === baseUrl) return
-  memoryRefreshToken = null
-  write({ ...file, baseUrl, user: null, refreshToken: null, lastSyncAt: null })
+export function getBaseUrl(): string {
+  return BASE_URL
 }
 
 export function getUser(): CloudUser | null {

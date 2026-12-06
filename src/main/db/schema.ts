@@ -409,5 +409,27 @@ export const migrations: string[] = [
     ON term_links(term_id, COALESCE(related_term_id, ''), COALESCE(character_id, ''));
   CREATE INDEX idx_term_links_related ON term_links(related_term_id);
   CREATE INDEX idx_term_links_character ON term_links(character_id);
+  `,
+  `
+  -- A local project shared with a team. The server copy is the source of truth; the row
+  -- tracks which revision this copy is based on, like cloud_projects does for personal sync.
+  CREATE TABLE team_projects (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL,
+    server_url TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 0,
+    hash TEXT NOT NULL DEFAULT '',
+    synced_at INTEGER NOT NULL DEFAULT 0,
+    removed INTEGER NOT NULL DEFAULT 0,
+    writable INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX idx_team_projects_workspace ON team_projects(workspace_id);
+  `,
+  `
+  -- Who wrote a line note, for projects shared with a team. created_by is the account id on
+  -- the server the project was shared through; the name is a snapshot, so the note stays
+  -- attributed offline and in exported files.
+  ALTER TABLE annotations ADD COLUMN created_by INTEGER;
+  ALTER TABLE annotations ADD COLUMN created_by_name TEXT NOT NULL DEFAULT '';
   `
 ]

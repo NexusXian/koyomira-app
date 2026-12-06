@@ -4,14 +4,13 @@ import {
   LogIn,
   LogOut,
   RefreshCw,
-  Server,
   TriangleAlert,
   Upload,
-  UserPlus
+  UserRound
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { CloudProfile } from './CloudProfile'
 import { cloudName, useCloud } from '../stores/cloud'
+import { useNav } from '../stores/nav'
 import { useSettings, useT } from '../stores/settings'
 
 export function CloudSettings(): React.JSX.Element {
@@ -21,24 +20,11 @@ export function CloudSettings(): React.JSX.Element {
   const busy = useCloud((s) => s.busy)
   const storeError = useCloud((s) => s.error)
   const load = useCloud((s) => s.load)
-  const configure = useCloud((s) => s.configure)
-  const login = useCloud((s) => s.login)
-  const register = useCloud((s) => s.register)
-  const registerCode = useCloud((s) => s.registerCode)
   const logout = useCloud((s) => s.logout)
   const sync = useCloud((s) => s.sync)
   const resolve = useCloud((s) => s.resolve)
   const uploadSettings = useCloud((s) => s.uploadSettings)
   const downloadSettings = useCloud((s) => s.downloadSettings)
-  const [baseUrl, setBaseUrl] = useState<string | null>(null)
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [account, setAccount] = useState('')
-  const [password, setPassword] = useState('')
-  const [username, setUsername] = useState('')
-  const [email, setEmail] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [code, setCode] = useState('')
-  const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -55,78 +41,6 @@ export function CloudSettings(): React.JSX.Element {
       hour: '2-digit',
       minute: '2-digit'
     })
-
-  const saveServer = async (): Promise<void> => {
-    setNotice(null)
-    if (await configure(baseUrl ?? status.baseUrl)) {
-      setBaseUrl(null)
-      setNotice(t('cloud.saved'))
-    }
-  }
-
-  const signIn = async (): Promise<void> => {
-    setNotice(null)
-    setFormError(null)
-    if (!account.trim() || !password) return
-    if (await login(account.trim(), password)) {
-      setPassword('')
-      setNotice(null)
-    }
-  }
-
-  const switchMode = (next: 'login' | 'register'): void => {
-    setMode(next)
-    setFormError(null)
-    setNotice(null)
-  }
-
-  const sendCode = async (): Promise<void> => {
-    setNotice(null)
-    setFormError(null)
-    if (!email.trim()) {
-      setFormError(t('cloud.emailRequired'))
-      return
-    }
-    const result = await registerCode(email.trim())
-    if (result.ok) setNotice(t('cloud.codeSent'))
-    else setFormError(result.error ?? t('cloud.error'))
-  }
-
-  const createAccount = async (): Promise<void> => {
-    setNotice(null)
-    setFormError(null)
-    if (!username.trim() || !email.trim()) {
-      setFormError(t('cloud.registerFields'))
-      return
-    }
-    if (password.length < 8) {
-      setFormError(t('cloud.passwordShort'))
-      return
-    }
-    if (password !== confirm) {
-      setFormError(t('cloud.passwordMismatch'))
-      return
-    }
-    if (!code.trim()) {
-      setFormError(t('cloud.codeRequired'))
-      return
-    }
-    if (
-      await register({
-        username: username.trim(),
-        email: email.trim(),
-        password,
-        confirmPassword: confirm,
-        code: code.trim()
-      })
-    ) {
-      setPassword('')
-      setConfirm('')
-      setCode('')
-      setMode('login')
-      setNotice(null)
-    }
-  }
 
   const runSync = async (): Promise<void> => {
     setNotice(null)
@@ -172,28 +86,6 @@ export function CloudSettings(): React.JSX.Element {
   return (
     <section className="settings-group">
       <h3>{t('cloud.title')}</h3>
-      <div className="settings-row column">
-        <label className="settings-label" htmlFor="cloud-server">
-          <Server />
-          {t('cloud.server')}
-        </label>
-        <div className="cloud-inline">
-          <input
-            id="cloud-server"
-            value={baseUrl ?? status.baseUrl}
-            placeholder="http://localhost:8080"
-            spellCheck={false}
-            onChange={(event) => setBaseUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void saveServer()
-            }}
-          />
-          <button disabled={working} onClick={() => void saveServer()}>
-            {t('cloud.saveServer')}
-          </button>
-        </div>
-        <span className="form-hint">{t('cloud.serverHint')}</span>
-      </div>
 
       {status.user ? (
         <>
@@ -205,18 +97,17 @@ export function CloudSettings(): React.JSX.Element {
               </span>
               <span className="settings-hint">{status.user.email}</span>
             </span>
-            <button disabled={working} onClick={() => void logout()}>
-              <LogOut />
-              {t('cloud.signOut')}
-            </button>
+            <div className="row-actions">
+              <button onClick={() => useNav.getState().setPage('account')}>
+                <UserRound />
+                {t('account.title')}
+              </button>
+              <button disabled={working} onClick={() => void logout()}>
+                <LogOut />
+                {t('cloud.signOut')}
+              </button>
+            </div>
           </div>
-
-          <CloudProfile
-            key={status.user.id}
-            user={status.user}
-            disabled={working}
-            onSaved={() => setNotice(t('cloud.profileSaved'))}
-          />
 
           <div className="settings-row">
             <span className="settings-text">
@@ -255,128 +146,18 @@ export function CloudSettings(): React.JSX.Element {
           </div>
         </>
       ) : (
-        <div className="settings-row column">
-          <div className="segmented cloud-auth-tabs">
-            <button
-              type="button"
-              className={mode === 'login' ? 'selected' : ''}
-              onClick={() => switchMode('login')}
-            >
-              {t('cloud.signIn')}
-            </button>
-            <button
-              type="button"
-              className={mode === 'register' ? 'selected' : ''}
-              onClick={() => switchMode('register')}
-            >
-              {t('cloud.createAccount')}
-            </button>
-          </div>
-
-          {mode === 'login' ? (
-            <>
-              <span className="settings-label">
-                <LogIn />
-                {t('cloud.signInTitle')}
-              </span>
-              <div className="cloud-inline">
-                <input
-                  value={account}
-                  placeholder={t('cloud.account')}
-                  autoComplete="username"
-                  onChange={(event) => setAccount(event.target.value)}
-                />
-                <input
-                  type="password"
-                  value={password}
-                  placeholder={t('cloud.password')}
-                  autoComplete="current-password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') void signIn()
-                  }}
-                />
-                <button
-                  className="primary"
-                  disabled={working || !account.trim() || !password}
-                  onClick={() => void signIn()}
-                >
-                  <LogIn />
-                  {t(working ? 'cloud.signingIn' : 'cloud.signIn')}
-                </button>
-              </div>
-              <span className="form-hint">{t('cloud.signInHint')}</span>
-            </>
-          ) : (
-            <>
-              <span className="settings-label">
-                <UserPlus />
-                {t('cloud.registerTitle')}
-              </span>
-              <div className="cloud-inline">
-                <input
-                  value={username}
-                  placeholder={t('cloud.username')}
-                  autoComplete="username"
-                  maxLength={50}
-                  onChange={(event) => setUsername(event.target.value)}
-                />
-                <input
-                  type="email"
-                  value={email}
-                  placeholder={t('cloud.email')}
-                  autoComplete="email"
-                  maxLength={254}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </div>
-              <div className="cloud-inline">
-                <input
-                  type="password"
-                  value={password}
-                  placeholder={t('cloud.password')}
-                  autoComplete="new-password"
-                  maxLength={72}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <input
-                  type="password"
-                  value={confirm}
-                  placeholder={t('cloud.confirmPassword')}
-                  autoComplete="new-password"
-                  maxLength={72}
-                  onChange={(event) => setConfirm(event.target.value)}
-                />
-              </div>
-              <div className="cloud-inline">
-                <input
-                  value={code}
-                  placeholder={t('cloud.code')}
-                  inputMode="numeric"
-                  maxLength={6}
-                  onChange={(event) => setCode(event.target.value)}
-                />
-                <button disabled={working || !email.trim()} onClick={() => void sendCode()}>
-                  {t('cloud.sendCode')}
-                </button>
-                <button
-                  className="primary"
-                  disabled={working || !username.trim() || !email.trim() || !password || !code}
-                  onClick={() => void createAccount()}
-                >
-                  <UserPlus />
-                  {t(working ? 'cloud.creating' : 'cloud.createAccount')}
-                </button>
-              </div>
-              <span className="form-hint">{t('cloud.registerHint')}</span>
-            </>
-          )}
-
-          {formError && (
-            <p className="backup-error" role="alert">
-              {formError}
-            </p>
-          )}
+        <div className="settings-row">
+          <span className="settings-text">
+            <span className="settings-label">
+              <LogIn />
+              {t('cloud.signInTitle')}
+            </span>
+            <span className="settings-hint">{t('cloud.signInHint')}</span>
+          </span>
+          <button className="primary" onClick={() => useNav.getState().setPage('login')}>
+            <LogIn />
+            {t('account.signIn')}
+          </button>
         </div>
       )}
 

@@ -12,7 +12,7 @@ import type {
   TermLinkInput
 } from '../../shared/types'
 import { CHAPTER_STATUSES } from '../../shared/types'
-import { createAnnotation, listAnnotations } from './annotation.service'
+import { createAnnotation, listAnnotations, type AnnotationAuthor } from './annotation.service'
 import { createChapter, listChapters, updateChapter } from './chapter.service'
 import { createCharacter, listCharacters } from './character.service'
 import { listLines, saveLines } from './line.service'
@@ -32,7 +32,17 @@ import {
 import { createProject, getProject, updateProject } from './project.service'
 import { createTerm, listTerms, setTermLinks } from './term.service'
 import { createThread, listThreads } from './thread.service'
-import { arr, nullableStr, obj, oneOf, optNatural, optStr, str, title } from './validate'
+import {
+  arr,
+  nullableStr,
+  obj,
+  oneOf,
+  optNatural,
+  optStr,
+  positiveInt,
+  str,
+  title
+} from './validate'
 import { createVariable, listVariables } from './variable.service'
 
 export const PROJECT_FILE_EXTENSION = 'koyomira'
@@ -41,6 +51,7 @@ const FORMAT = 'koyomira-project'
 // with chapters; version 4 adds scene notes and status, goals, terms and plot threads; version 5
 // adds line annotations; version 6 separates narration from "no speaker"; version 7 gives terms
 // ids and links between them and characters. All import.
+// Notes may carry their author from version 7 on; the fields are optional, so the version stays.
 const FORMAT_VERSION = 7
 const READABLE_VERSIONS = [1, 2, 3, 4, 5, 6, 7]
 
@@ -162,7 +173,9 @@ export function exportProject(projectId: string): string {
       quote: a.quote,
       body: a.body,
       status: a.status,
-      linkChapterId: a.linkChapterId
+      linkChapterId: a.linkChapterId,
+      createdBy: a.createdBy,
+      createdByName: a.createdByName
     })),
     outline: getOutline(projectId)?.content ?? null
   }
@@ -253,7 +266,8 @@ function importDocument(json: string, options: ImportOptions = {}): Project {
       ? []
       : arr(root.annotations, 'annotations', 20_000).map((v, i) => ({
           chapterId: id(obj(v, `annotations[${i}]`).chapterId, `annotations[${i}].chapterId`),
-          input: parseAnnotation(v)
+          input: parseAnnotation(v),
+          author: parseAnnotationAuthor(v, `annotations[${i}]`)
         }))
 
   const chapterIds = new Set<string>()
@@ -428,19 +442,32 @@ function importDocument(json: string, options: ImportOptions = {}): Project {
     }
 
     // A note whose scene is not in the file is dropped; one whose line is missing stays unanchored.
-    for (const { chapterId: oldChapterId, input } of annotations) {
+    for (const { chapterId: oldChapterId, input, author } of annotations) {
       const chapterId = chapterMap.get(oldChapterId)
       if (!chapterId) continue
-      createAnnotation(project.id, chapterId, {
-        ...input,
-        lineId: (input.lineId && lineMap.get(input.lineId)) || null,
-        linkChapterId: mapChapter(input.linkChapterId)
-      })
+      createAnnotation(
+        project.id,
+        chapterId,
+        {
+          ...input,
+          lineId: (input.lineId && lineMap.get(input.lineId)) || null,
+          linkChapterId: mapChapter(input.linkChapterId)
+        },
+        author
+      )
     }
 
     if (outline) saveOutline(project.id, outline)
     return getProject(project.id)
   })()
+}
+
+/** The author a file records for a note; files written before authors were kept carry none. */
+function parseAnnotationAuthor(value: unknown, field: string): AnnotationAuthor | null {
+  const o = obj(value, field)
+  if (o.createdBy === undefined || o.createdBy === null) return null
+  const name = str(o.createdByName, `${field}.createdByName`, 50).trim()
+  return name ? { id: positiveInt(o.createdBy, `${field}.createdBy`), name } : null
 }
 
 function parseChapter(value: unknown, index: number, legacy: boolean): FileChapter {

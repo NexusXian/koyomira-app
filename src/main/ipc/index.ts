@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { IPC } from '../../shared/api'
+import { ASSIGNABLE_ROLES, type TeamPermission, type TeamProjectRole } from '../../shared/team'
 import type { MoveDirection } from '../../shared/types'
 import {
   createAnnotation,
@@ -116,7 +117,6 @@ import {
   restoreBackup
 } from '../backup'
 import {
-  cloudConfigure,
   cloudLogin,
   cloudLogout,
   cloudRegister,
@@ -129,6 +129,7 @@ import {
   resolveCloudConflict,
   uploadCloudSettings
 } from '../cloud/sync'
+import { getUser } from '../cloud/store'
 import {
   KINDS,
   OUTLINE_MAX_LENGTH,
@@ -152,7 +153,17 @@ import {
   parseThread,
   parseVariable
 } from '../services/parse'
-import { arr, backupName, obj, oneOf, optNatural, optStr, str, title } from '../services/validate'
+import {
+  arr,
+  backupName,
+  obj,
+  oneOf,
+  optNatural,
+  optStr,
+  positiveInt,
+  str,
+  title
+} from '../services/validate'
 import {
   createVariable,
   listVariables,
@@ -165,8 +176,42 @@ import {
   removeSnippet,
   updateSnippet
 } from '../services/snippet.service'
+import * as teamClient from '../team/client'
+import { teamPresenceHeartbeat, teamPresenceLeave } from '../team/presence'
+import {
+  getTeamLocalState,
+  teamDownloadProject,
+  teamListWorkspaces,
+  teamForgetProject,
+  teamLocalProjects,
+  teamRemoveProject,
+  teamResolveConflict,
+  teamShareProject,
+  teamSync
+} from '../team/sync'
 
 const DIRECTIONS: readonly MoveDirection[] = ['up', 'down']
+const PROJECT_ROLES: readonly TeamProjectRole[] = ['writer', 'reviewer']
+const TEAM_PERMISSIONS: readonly TeamPermission[] = [
+  'project.read',
+  'project.update',
+  'chapter.read',
+  'chapter.create',
+  'chapter.update',
+  'chapter.delete',
+  'character.read',
+  'character.update',
+  'term.read',
+  'term.update',
+  'branch.create',
+  'branch.merge',
+  'annotation.create',
+  'annotation.update',
+  'annotation.resolve',
+  'suggestion.create',
+  'suggestion.accept',
+  'suggestion.reject'
+]
 
 export function registerIpc(
   onLinesSaved: (chapterId: string) => void,
@@ -444,12 +489,15 @@ export function registerIpc(
   )
   ipcMain.handle(
     IPC.annotationCreate,
-    (_e, projectId: unknown, chapterId: unknown, input: unknown) =>
-      createAnnotation(
+    (_e, projectId: unknown, chapterId: unknown, input: unknown) => {
+      const user = getUser()
+      return createAnnotation(
         id(projectId, 'projectId'),
         id(chapterId, 'chapterId'),
-        parseAnnotation(input)
+        parseAnnotation(input),
+        user ? { id: user.id, name: user.nickname || user.username } : null
       )
+    }
   )
   ipcMain.handle(IPC.annotationUpdate, (_e, annotationId: unknown, input: unknown) =>
     updateAnnotation(id(annotationId), parseAnnotation(input))
@@ -500,14 +548,9 @@ export function registerIpc(
   )
 
   ipcMain.handle(IPC.cloudStatus, () => getCloudStatus())
-  ipcMain.handle(IPC.cloudConfigure, (_e, input: unknown) => {
-    const o = obj(input, 'input')
-    return cloudConfigure(str(o.baseUrl, 'baseUrl', 2048))
-  })
   ipcMain.handle(IPC.cloudLogin, (_e, input: unknown) => {
     const o = obj(input, 'input')
     return cloudLogin({
-      baseUrl: str(o.baseUrl, 'baseUrl', 2048),
       account: str(o.account, 'account', 254),
       password: str(o.password, 'password', 255)
     })
@@ -515,7 +558,6 @@ export function registerIpc(
   ipcMain.handle(IPC.cloudRegister, (_e, input: unknown) => {
     const o = obj(input, 'input')
     return cloudRegister({
-      baseUrl: str(o.baseUrl, 'baseUrl', 2048),
       username: str(o.username, 'username', 50),
       email: str(o.email, 'email', 254),
       password: str(o.password, 'password', 72),
@@ -540,4 +582,126 @@ export function registerIpc(
       avatar: parseAvatar(o.avatar) ?? null
     })
   })
+
+  ipcMain.handle(IPC.teamList, () => teamListWorkspaces())
+  ipcMain.handle(IPC.teamCreate, (_e, input: unknown) => {
+    const o = obj(input, 'input')
+    return teamClient.createWorkspace({
+      name: title(o.name, 'name'),
+      description: optStr(o.description, 'description', 2000)
+    })
+  })
+  ipcMain.handle(IPC.teamUpdate, (_e, workspaceId: unknown, patch: unknown) => {
+    const o = obj(patch, 'patch')
+    return teamClient.updateWorkspace(id(workspaceId, 'workspaceId'), {
+      name: o.name === undefined ? undefined : title(o.name, 'name'),
+      description:
+        o.description === undefined ? undefined : str(o.description, 'description', 2000),
+      avatar: o.avatar === undefined ? undefined : (parseAvatar(o.avatar) ?? null)
+    })
+  })
+  ipcMain.handle(IPC.teamRemove, (_e, workspaceId: unknown) =>
+    teamClient.deleteWorkspace(id(workspaceId, 'workspaceId'))
+  )
+  ipcMain.handle(IPC.teamTransfer, (_e, workspaceId: unknown, userId: unknown) =>
+    teamClient.transferWorkspace(id(workspaceId, 'workspaceId'), positiveInt(userId, 'userId'))
+  )
+  ipcMain.handle(IPC.teamLeave, (_e, workspaceId: unknown) =>
+    teamClient.leaveWorkspace(id(workspaceId, 'workspaceId'))
+  )
+  ipcMain.handle(IPC.teamMembers, (_e, workspaceId: unknown) =>
+    teamClient.listMembers(id(workspaceId, 'workspaceId'))
+  )
+  ipcMain.handle(IPC.teamMemberUpdate, (_e, workspaceId: unknown, userId: unknown, role: unknown) =>
+    teamClient.updateMember(
+      id(workspaceId, 'workspaceId'),
+      positiveInt(userId, 'userId'),
+      oneOf(role, ASSIGNABLE_ROLES, 'role')
+    )
+  )
+  ipcMain.handle(IPC.teamMemberRemove, (_e, workspaceId: unknown, userId: unknown) =>
+    teamClient.removeMember(id(workspaceId, 'workspaceId'), positiveInt(userId, 'userId'))
+  )
+  ipcMain.handle(IPC.teamInvite, (_e, workspaceId: unknown, input: unknown) => {
+    const o = obj(input, 'input')
+    return teamClient.createInvitation(id(workspaceId, 'workspaceId'), {
+      email: optStr(o.email, 'email', 254),
+      role: oneOf(o.role, ASSIGNABLE_ROLES, 'role')
+    })
+  })
+  ipcMain.handle(IPC.teamInvitations, (_e, workspaceId: unknown) =>
+    teamClient.listInvitations(id(workspaceId, 'workspaceId'))
+  )
+  ipcMain.handle(IPC.teamInviteRevoke, (_e, workspaceId: unknown, invitationId: unknown) =>
+    teamClient.revokeInvitation(id(workspaceId, 'workspaceId'), id(invitationId, 'invitationId'))
+  )
+  ipcMain.handle(IPC.teamInvitePreview, (_e, token: unknown) =>
+    teamClient.previewInvitation(str(token, 'token', 2048))
+  )
+  ipcMain.handle(IPC.teamInviteAccept, (_e, token: unknown) =>
+    teamClient.acceptInvitation(str(token, 'token', 2048))
+  )
+  ipcMain.handle(IPC.teamProjects, (_e, workspaceId: unknown) =>
+    teamClient.listProjects(id(workspaceId, 'workspaceId'))
+  )
+  ipcMain.handle(IPC.teamProjectShare, (_e, workspaceId: unknown, input: unknown) => {
+    const o = obj(input, 'input')
+    return teamShareProject(id(workspaceId, 'workspaceId'), {
+      projectId: o.projectId === undefined ? undefined : id(o.projectId, 'projectId'),
+      title: optStr(o.title, 'title', 200)
+    })
+  })
+  ipcMain.handle(IPC.teamProjectUpdate, (_e, projectId: unknown, patch: unknown) => {
+    const o = obj(patch, 'patch')
+    return teamClient.updateProject(id(projectId, 'projectId'), {
+      title: o.title === undefined ? undefined : title(o.title, 'title'),
+      description: o.description === undefined ? undefined : str(o.description, 'description', 2000)
+    })
+  })
+  ipcMain.handle(IPC.teamProjectRemove, (_e, projectId: unknown) =>
+    teamRemoveProject(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(IPC.teamProjectMembers, (_e, projectId: unknown) =>
+    teamClient.listProjectMembers(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(
+    IPC.teamProjectMemberSet,
+    (_e, projectId: unknown, userId: unknown, input: unknown) => {
+      const o = obj(input, 'input')
+      const permissions = o.permissions === undefined ? [] : arr(o.permissions, 'permissions')
+      return teamClient.setProjectMember(
+        id(projectId, 'projectId'),
+        positiveInt(userId, 'userId'),
+        {
+          role: oneOf(o.role, PROJECT_ROLES, 'role'),
+          permissions: permissions.map((perm) => oneOf(perm, TEAM_PERMISSIONS, 'permissions'))
+        }
+      )
+    }
+  )
+  ipcMain.handle(IPC.teamProjectMemberReset, (_e, projectId: unknown, userId: unknown) =>
+    teamClient.resetProjectMember(id(projectId, 'projectId'), positiveInt(userId, 'userId'))
+  )
+  ipcMain.handle(IPC.teamPresence, (_e, projectId: unknown, input: unknown) => {
+    const o = obj(input, 'input')
+    return teamPresenceHeartbeat(id(projectId, 'projectId'), str(o.location, 'location', 200))
+  })
+  ipcMain.handle(IPC.teamPresenceLeave, (_e, projectId: unknown) =>
+    teamPresenceLeave(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(IPC.teamSync, () => teamSync())
+  ipcMain.handle(IPC.teamResolve, (_e, projectId: unknown, resolution: unknown) =>
+    teamResolveConflict(
+      id(projectId, 'projectId'),
+      oneOf(resolution, ['server', 'copy'] as const, 'resolution')
+    )
+  )
+  ipcMain.handle(IPC.teamLocalProjects, () => teamLocalProjects())
+  ipcMain.handle(IPC.teamLocalState, () => getTeamLocalState())
+  ipcMain.handle(IPC.teamDownload, (_e, projectId: unknown) =>
+    teamDownloadProject(id(projectId, 'projectId'))
+  )
+  ipcMain.handle(IPC.teamForget, (_e, projectId: unknown) =>
+    teamForgetProject(id(projectId, 'projectId'))
+  )
 }

@@ -45,7 +45,6 @@ import type { BranchDiffSummary, BranchMergeDetail, BranchMergePreview, LineDiff
 import type { AppSettings, SettingsPatch } from './settings'
 import type {
   CloudActionResult,
-  CloudConfigInput,
   CloudLoginInput,
   CloudProfileInput,
   CloudRegisterInput,
@@ -53,6 +52,26 @@ import type {
   CloudStatus,
   CloudSyncResult
 } from './cloud'
+import type {
+  Team,
+  TeamCreateInput,
+  TeamInvitation,
+  TeamInvitationPreview,
+  TeamInviteInput,
+  TeamLocalProject,
+  TeamLocalState,
+  TeamMember,
+  TeamPatch,
+  TeamPresenceInput,
+  TeamPresenceViewer,
+  TeamProject,
+  TeamProjectMember,
+  TeamProjectPatch,
+  TeamProjectOverride,
+  TeamRole,
+  TeamShareInput,
+  TeamSyncResult
+} from './team'
 import type {
   AIAnalyzeRequest,
   AIAnalyzeResult,
@@ -168,7 +187,6 @@ export const IPC = {
   aiRoleReport: 'ai:role-report',
   aiStreamEvent: 'ai:stream-event',
   cloudStatus: 'cloud:status',
-  cloudConfigure: 'cloud:configure',
   cloudLogin: 'cloud:login',
   cloudRegister: 'cloud:register',
   cloudRegisterCode: 'cloud:register-code',
@@ -179,6 +197,36 @@ export const IPC = {
   cloudDownloadSettings: 'cloud:download-settings',
   cloudUpdateProfile: 'cloud:update-profile',
   cloudEvent: 'cloud:event',
+  teamList: 'team:list',
+  teamCreate: 'team:create',
+  teamUpdate: 'team:update',
+  teamRemove: 'team:remove',
+  teamTransfer: 'team:transfer',
+  teamLeave: 'team:leave',
+  teamMembers: 'team:members',
+  teamMemberUpdate: 'team:member-update',
+  teamMemberRemove: 'team:member-remove',
+  teamInvite: 'team:invite',
+  teamInvitations: 'team:invitations',
+  teamInviteRevoke: 'team:invite-revoke',
+  teamInvitePreview: 'team:invite-preview',
+  teamInviteAccept: 'team:invite-accept',
+  teamProjects: 'team:projects',
+  teamProjectShare: 'team:project-share',
+  teamProjectUpdate: 'team:project-update',
+  teamProjectRemove: 'team:project-remove',
+  teamProjectMembers: 'team:project-members',
+  teamProjectMemberSet: 'team:project-member-set',
+  teamProjectMemberReset: 'team:project-member-reset',
+  teamPresence: 'team:presence',
+  teamPresenceLeave: 'team:presence-leave',
+  teamSync: 'team:sync',
+  teamResolve: 'team:resolve',
+  teamLocalProjects: 'team:local-projects',
+  teamLocalState: 'team:local-state',
+  teamDownload: 'team:download',
+  teamForget: 'team:forget',
+  teamEvent: 'team:event',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   backupList: 'backup:list',
@@ -403,7 +451,6 @@ export interface KoyomiraApi {
   }
   cloud: {
     status(): Promise<CloudStatus>
-    configure(input: CloudConfigInput): Promise<CloudStatus>
     login(input: CloudLoginInput): Promise<CloudStatus>
     register(input: CloudRegisterInput): Promise<CloudStatus>
     registerCode(email: string): Promise<CloudActionResult>
@@ -415,6 +462,53 @@ export interface KoyomiraApi {
     updateProfile(input: CloudProfileInput): Promise<CloudStatus>
     /** All cloud status changes. Returns an unsubscribe function. */
     onEvent(callback: (status: CloudStatus) => void): () => void
+  }
+  team: {
+    list(): Promise<Team[]>
+    create(input: TeamCreateInput): Promise<Team>
+    update(id: ID, patch: TeamPatch): Promise<Team>
+    remove(id: ID): Promise<void>
+    transfer(id: ID, userId: number): Promise<Team>
+    leave(id: ID): Promise<void>
+    members(id: ID): Promise<TeamMember[]>
+    updateMember(id: ID, userId: number, role: TeamRole): Promise<void>
+    removeMember(id: ID, userId: number): Promise<void>
+    /** Sends an invitation mail, or creates an invitation link when no email is given. */
+    invite(id: ID, input: TeamInviteInput): Promise<TeamInvitation>
+    invitations(id: ID): Promise<TeamInvitation[]>
+    revokeInvitation(id: ID, invitationId: ID): Promise<void>
+    /** The token may be an invitation code or a whole invitation link. */
+    previewInvitation(token: string): Promise<TeamInvitationPreview>
+    acceptInvitation(token: string): Promise<Team>
+    projects(id: ID): Promise<TeamProject[]>
+    /** Shares a local project with the team, or creates an empty team project. */
+    shareProject(id: ID, input: TeamShareInput): Promise<TeamProject>
+    updateProject(projectId: ID, patch: TeamProjectPatch): Promise<TeamProject>
+    /** Deletes the project for the whole team, together with the local copy. */
+    removeProject(projectId: ID): Promise<void>
+    projectMembers(projectId: ID): Promise<TeamProjectMember[]>
+    setProjectMember(
+      projectId: ID,
+      userId: number,
+      input: TeamProjectOverride
+    ): Promise<TeamProjectOverride>
+    resetProjectMember(projectId: ID, userId: number): Promise<void>
+    /** Records that the user is viewing `location` and returns everyone reading the project. */
+    presence(projectId: ID, input: TeamPresenceInput): Promise<TeamPresenceViewer[]>
+    /** Removes the user's presence right away instead of waiting for it to expire. */
+    leavePresence(projectId: ID): Promise<void>
+    sync(): Promise<TeamSyncResult>
+    /** 'server' discards the local changes; 'copy' keeps them as a personal project first. */
+    resolve(projectId: ID, resolution: 'server' | 'copy'): Promise<TeamSyncResult>
+    /** Local projects linked to the current server's teams. */
+    localProjects(): Promise<TeamLocalProject[]>
+    localState(): Promise<TeamLocalState>
+    /** Downloads a project again after it was removed locally. */
+    download(projectId: ID): Promise<TeamSyncResult>
+    /** Removes the local copy of a team project; the team copy is untouched. */
+    forget(projectId: ID): Promise<void>
+    /** Team sync state changes. Returns an unsubscribe function. */
+    onEvent(callback: (state: TeamLocalState) => void): () => void
   }
   backups: {
     list(): Promise<BackupInfo[]>

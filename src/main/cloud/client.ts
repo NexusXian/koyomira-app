@@ -5,7 +5,7 @@ import type {
   CloudProjectState,
   CloudUser
 } from '../../shared/cloud'
-import { clearSession, getBaseUrl, getRefreshToken, setBaseUrl, setSession, setUser } from './store'
+import { clearSession, getBaseUrl, getRefreshToken, setSession, setUser } from './store'
 
 interface Envelope<T> {
   code: number
@@ -37,6 +37,7 @@ export class CloudError extends Error {
 }
 
 let accessToken: string | null = null
+let refreshInFlight: Promise<boolean> | null = null
 
 const endpoint = (path: string): string => `${getBaseUrl()}/api/v1${path}`
 
@@ -78,7 +79,14 @@ async function parseEnvelope<T>(response: Response, operation: string): Promise<
   return envelope.data as T
 }
 
-async function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<boolean> {
+  refreshInFlight ??= runRefreshSession().finally(() => {
+    refreshInFlight = null
+  })
+  return refreshInFlight
+}
+
+async function runRefreshSession(): Promise<boolean> {
   const token = getRefreshToken()
   if (!token) return false
   let response: Response
@@ -109,7 +117,12 @@ async function refreshSession(): Promise<boolean> {
   return true
 }
 
-async function send<T>(
+/** Restores a persisted login; the server may reject an idle-expired token. */
+export async function restoreSession(): Promise<void> {
+  if (!accessToken) await refreshSession()
+}
+
+export async function send<T>(
   path: string,
   init: RequestInit,
   options: { auth?: boolean; retry?: boolean; cookie?: string } = {}
@@ -134,7 +147,7 @@ async function send<T>(
     if (error instanceof DOMException && error.name === 'TimeoutError') {
       throw new CloudError('连接服务器超时')
     }
-    throw new CloudError('无法连接服务器，请检查服务器地址')
+    throw new CloudError('无法连接服务器，请检查网络连接')
   }
 
   if (response.status === 401 && auth && options.retry !== false) {
@@ -147,12 +160,7 @@ async function send<T>(
   return parseEnvelope<T>(response, '请求')
 }
 
-export async function login(input: {
-  baseUrl: string
-  account: string
-  password: string
-}): Promise<CloudUser> {
-  setBaseUrl(input.baseUrl)
+export async function login(input: { account: string; password: string }): Promise<CloudUser> {
   let response: Response
   try {
     response = await fetch(endpoint('/auth/login'), {
@@ -162,7 +170,7 @@ export async function login(input: {
       signal: AbortSignal.timeout(30_000)
     })
   } catch {
-    throw new CloudError('无法连接服务器，请检查服务器地址')
+    throw new CloudError('无法连接服务器，请检查网络连接')
   }
   const data = await parseEnvelope<LoginResult>(response, '登录')
   accessToken = data.token

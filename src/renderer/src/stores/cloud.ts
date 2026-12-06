@@ -12,7 +12,6 @@ import { useWorkspace } from './workspace'
 
 const DEFAULT_STATUS: CloudStatus = {
   user: null,
-  baseUrl: 'http://localhost:8080',
   syncing: false,
   lastSyncAt: null,
   message: null,
@@ -25,10 +24,10 @@ interface CloudState {
   busy: boolean
   error: string | null
   setStatus(status: CloudStatus): void
+  clearError(): void
   load(): Promise<void>
-  configure(baseUrl: string): Promise<boolean>
   login(account: string, password: string): Promise<boolean>
-  register(input: Omit<CloudRegisterInput, 'baseUrl'>): Promise<boolean>
+  register(input: CloudRegisterInput): Promise<boolean>
   registerCode(email: string): Promise<CloudActionResult>
   logout(): Promise<void>
   updateProfile(input: CloudProfileInput): Promise<boolean>
@@ -64,6 +63,8 @@ export const useCloud = create<CloudState>((set, get) => ({
 
   setStatus: (status) => set({ status }),
 
+  clearError: () => set((state) => ({ error: null, status: { ...state.status, error: null } })),
+
   load: async () => {
     try {
       set({ status: await window.api.cloud.status() })
@@ -72,22 +73,10 @@ export const useCloud = create<CloudState>((set, get) => ({
     }
   },
 
-  configure: async (baseUrl) => {
-    try {
-      const status = await window.api.cloud.configure({ baseUrl })
-      set({ status, error: status.error })
-      return !status.error
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) })
-      return false
-    }
-  },
-
   login: async (account, password) => {
     set({ busy: true, error: null })
     try {
       const status = await window.api.cloud.login({
-        baseUrl: get().status.baseUrl,
         account,
         password
       })
@@ -104,10 +93,7 @@ export const useCloud = create<CloudState>((set, get) => ({
   register: async (input) => {
     set({ busy: true, error: null })
     try {
-      const status = await window.api.cloud.register({
-        ...input,
-        baseUrl: get().status.baseUrl
-      })
+      const status = await window.api.cloud.register(input)
       set({ status, error: status.error })
       return Boolean(status.user)
     } catch (err) {

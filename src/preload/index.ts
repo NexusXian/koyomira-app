@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type KoyomiraApi, type MenuCommand } from '../shared/api'
 import type { AIStreamEnvelope } from '../shared/ai'
 import type { CloudStatus } from '../shared/cloud'
+import type { TeamLocalState } from '../shared/team'
 
 const api: KoyomiraApi = {
   platform: process.platform,
@@ -156,7 +157,6 @@ const api: KoyomiraApi = {
   },
   cloud: {
     status: () => ipcRenderer.invoke(IPC.cloudStatus),
-    configure: (input) => ipcRenderer.invoke(IPC.cloudConfigure, input),
     login: (input) => ipcRenderer.invoke(IPC.cloudLogin, input),
     register: (input) => ipcRenderer.invoke(IPC.cloudRegister, input),
     registerCode: (email) => ipcRenderer.invoke(IPC.cloudRegisterCode, email),
@@ -172,6 +172,47 @@ const api: KoyomiraApi = {
         callback(status)
       ipcRenderer.on(IPC.cloudEvent, listener)
       return () => ipcRenderer.removeListener(IPC.cloudEvent, listener)
+    }
+  },
+  team: {
+    list: () => ipcRenderer.invoke(IPC.teamList),
+    create: (input) => ipcRenderer.invoke(IPC.teamCreate, input),
+    update: (id, patch) => ipcRenderer.invoke(IPC.teamUpdate, id, patch),
+    remove: (id) => ipcRenderer.invoke(IPC.teamRemove, id),
+    transfer: (id, userId) => ipcRenderer.invoke(IPC.teamTransfer, id, userId),
+    leave: (id) => ipcRenderer.invoke(IPC.teamLeave, id),
+    members: (id) => ipcRenderer.invoke(IPC.teamMembers, id),
+    updateMember: (id, userId, role) => ipcRenderer.invoke(IPC.teamMemberUpdate, id, userId, role),
+    removeMember: (id, userId) => ipcRenderer.invoke(IPC.teamMemberRemove, id, userId),
+    invite: (id, input) => ipcRenderer.invoke(IPC.teamInvite, id, input),
+    invitations: (id) => ipcRenderer.invoke(IPC.teamInvitations, id),
+    revokeInvitation: (id, invitationId) =>
+      ipcRenderer.invoke(IPC.teamInviteRevoke, id, invitationId),
+    previewInvitation: (token) => ipcRenderer.invoke(IPC.teamInvitePreview, token),
+    acceptInvitation: (token) => ipcRenderer.invoke(IPC.teamInviteAccept, token),
+    projects: (id) => ipcRenderer.invoke(IPC.teamProjects, id),
+    shareProject: (id, input) => ipcRenderer.invoke(IPC.teamProjectShare, id, input),
+    updateProject: (projectId, patch) =>
+      ipcRenderer.invoke(IPC.teamProjectUpdate, projectId, patch),
+    removeProject: (projectId) => ipcRenderer.invoke(IPC.teamProjectRemove, projectId),
+    projectMembers: (projectId) => ipcRenderer.invoke(IPC.teamProjectMembers, projectId),
+    setProjectMember: (projectId, userId, input) =>
+      ipcRenderer.invoke(IPC.teamProjectMemberSet, projectId, userId, input),
+    resetProjectMember: (projectId, userId) =>
+      ipcRenderer.invoke(IPC.teamProjectMemberReset, projectId, userId),
+    presence: (projectId, input) => ipcRenderer.invoke(IPC.teamPresence, projectId, input),
+    leavePresence: (projectId) => ipcRenderer.invoke(IPC.teamPresenceLeave, projectId),
+    sync: () => ipcRenderer.invoke(IPC.teamSync),
+    resolve: (projectId, resolution) => ipcRenderer.invoke(IPC.teamResolve, projectId, resolution),
+    localProjects: () => ipcRenderer.invoke(IPC.teamLocalProjects),
+    localState: () => ipcRenderer.invoke(IPC.teamLocalState),
+    download: (projectId) => ipcRenderer.invoke(IPC.teamDownload, projectId),
+    forget: (projectId) => ipcRenderer.invoke(IPC.teamForget, projectId),
+    onEvent: (callback) => {
+      const listener = (_e: Electron.IpcRendererEvent, state: TeamLocalState): void =>
+        callback(state)
+      ipcRenderer.on(IPC.teamEvent, listener)
+      return () => ipcRenderer.removeListener(IPC.teamEvent, listener)
     }
   },
   backups: {

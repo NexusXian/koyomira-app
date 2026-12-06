@@ -10,6 +10,7 @@ import { registerIpc } from './ipc'
 import { buildMenu } from './menu'
 import { markDirty, runAutoSnapshots, startAutoSnapshots, stopAutoSnapshots } from './autoSnapshot'
 import { startAutoBackup, stopAutoBackup, syncAutoBackupSettings } from './backup'
+import { restoreCloudSession } from './cloud/sync'
 import { listSystemFonts } from './fonts'
 
 // Keep the existing userData folder after the display name changed to Koyomira.
@@ -63,6 +64,7 @@ function createWindow(): void {
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+  void restoreCloudSession()
 }
 
 // Before closing, the renderer writes any pending debounced edits to the database.

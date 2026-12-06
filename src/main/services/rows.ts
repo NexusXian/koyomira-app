@@ -400,6 +400,8 @@ export interface AnnotationRow {
   body: string
   status: AnnotationStatus
   link_chapter_id: string | null
+  created_by: number | null
+  created_by_name: string
   created_at: number
   updated_at: number
   version: number
@@ -417,6 +419,8 @@ export function toAnnotation(r: AnnotationRow): Annotation {
     body: r.body,
     status: r.status,
     linkChapterId: r.link_chapter_id,
+    createdBy: r.created_by,
+    createdByName: r.created_by_name,
     anchored: r.anchored === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

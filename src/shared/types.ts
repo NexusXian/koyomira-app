@@ -559,6 +559,10 @@ export interface Annotation extends BaseEntity {
   status: AnnotationStatus
   /** Scene the note refers to, e.g. where a foreshadowing pays off. */
   linkChapterId: ID | null
+  /** Account id of the member who wrote the note; null when signed out or before this was kept. */
+  createdBy: number | null
+  /** The author's name when the note was written; empty with createdBy. */
+  createdByName: string
   /** false once the line is gone; computed when the note is read. */
   anchored: boolean
 }

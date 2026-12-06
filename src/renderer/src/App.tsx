@@ -3,6 +3,7 @@ import {
   BookMarked,
   CalendarClock,
   ChartColumn,
+  ChevronRight,
   Download,
   Feather,
   FileDown,
@@ -17,12 +18,17 @@ import {
   Settings,
   ShieldCheck,
   SunMoon,
+  UserRound,
+  Users,
   Workflow,
   type LucideIcon
 } from 'lucide-react'
 import type { MessageKey } from '../../shared/messages'
+import { AccountPage } from './account/AccountPage'
+import { LoginPage } from './account/LoginPage'
 import { AnnotationPanel } from './components/AnnotationPanel'
 import { CharacterPanel } from './components/CharacterPanel'
+import { CloudAvatar } from './components/CloudAvatar'
 import { CommandPalette } from './components/CommandPalette'
 import { EmptyWorkspace } from './components/EmptyWorkspace'
 import { ExportDialog } from './components/ExportDialog'
@@ -50,7 +56,12 @@ import { AIWorkspacePage } from './ai/pages/AIWorkspacePage'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
 import { VariablePanel } from './components/VariablePanel'
+import { TeamPage } from './team/TeamPage'
+import { JoinTeamDialog } from './team/JoinTeamDialog'
+import { WorkspaceSwitcher } from './team/WorkspaceSwitcher'
+import { PresenceBar } from './team/PresenceBar'
 import { useAnnotations } from './stores/annotations'
+import { cloudName, useCloud } from './stores/cloud'
 import { useHistory } from './stores/history'
 import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
 import { useNav, type Page } from './stores/nav'
@@ -61,6 +72,7 @@ import { useSearch } from './stores/search'
 import { useSettings, useT } from './stores/settings'
 import { useTerms } from './stores/terms'
 import { useThreads } from './stores/threads'
+import { useTeam } from './stores/team'
 import { promptNewProject, useWorkspace } from './stores/workspace'
 import { stepUiScale } from '../../shared/settings'
 
@@ -94,6 +106,9 @@ function App(): React.JSX.Element {
   const editorSurface = useSettings((s) => s.settings.editorSurface)
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
+  const inTeam = useTeam((s) => Boolean(s.scope))
+  const userId = useCloud((s) => s.status.user?.id ?? null)
+  const [joinOpen, setJoinOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [branchOpen, setBranchOpen] = useState(false)
   const [initialized, setInitialized] = useState(false)
@@ -162,7 +177,8 @@ function App(): React.JSX.Element {
     // The welcome dialog depends on the saved settings, so the UI waits for both loads.
     void Promise.allSettled([
       useSettings.getState().load(),
-      useWorkspace.getState().loadProjects()
+      useWorkspace.getState().loadProjects(),
+      useCloud.getState().load()
     ]).then(() => {
       setInitialized(true)
       useOnboarding.getState().showWelcome()
@@ -175,6 +191,11 @@ function App(): React.JSX.Element {
       return lines && outline
     })
   }, [])
+
+  // Teams belong to the signed-in account; they reload whenever the account changes.
+  useEffect(() => {
+    void useTeam.getState().load()
+  }, [userId])
 
   // The glossary and the threads are read by the scene editor as well as their own pages; the
   // annotations by the scene editor and the side panel.
@@ -192,6 +213,15 @@ function App(): React.JSX.Element {
   const toScript = (): void => setPage('script')
 
   if (!initialized) return <div className={`app platform-${window.api.platform}`} />
+
+  if (page === 'login') {
+    return (
+      <div className={`app platform-${window.api.platform} auth-shell`}>
+        <LoginPage onClose={() => setPage('script')} onDone={() => setPage('account')} />
+        <PromptDialog />
+      </div>
+    )
+  }
 
   return (
     <div
@@ -268,6 +298,7 @@ function App(): React.JSX.Element {
                 {t('project.exportShort')}
               </MenuButton>
             )}
+            <PresenceBar />
             {hasRight && (
               <button
                 className="icon-btn panel-toggle"
@@ -294,8 +325,14 @@ function App(): React.JSX.Element {
             <ScriptEditor />
           ) : page === 'settings' ? (
             <SettingsPage onClose={toScript} />
-          ) : !activeProjectId ? (
-            <EmptyWorkspace onOpen={toScript} />
+          ) : page === 'account' ? (
+            <AccountPage onClose={toScript} onLogin={() => setPage('login')} />
+          ) : page === 'team' || !activeProjectId ? (
+            inTeam ? (
+              <TeamPage onClose={toScript} />
+            ) : (
+              <EmptyWorkspace onOpen={toScript} onJoinTeam={() => setJoinOpen(true)} />
+            )
           ) : page === 'ai' ? (
             <AIWorkspacePage onOpenScene={toScript} />
           ) : page === 'outline' ? (
@@ -333,6 +370,7 @@ function App(): React.JSX.Element {
         </>
       )}
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {joinOpen && <JoinTeamDialog onClose={() => setJoinOpen(false)} />}
       {branchOpen && <BranchManager onClose={() => setBranchOpen(false)} />}
       <PromptDialog />
       <CommandPalette key={paletteSession} />
@@ -343,11 +381,27 @@ function App(): React.JSX.Element {
 function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX.Element {
   const t = useT()
   const activeProjectId = useWorkspace((s) => s.activeProjectId)
+  const inTeam = useTeam((s) => Boolean(s.scope))
   const page = useNav((s) => s.page)
   const setPage = useNav((s) => s.setPage)
+  const user = useCloud((s) => s.status.user)
   return (
     <>
+      <WorkspaceSwitcher onOpen={() => setPage('script')} />
       <ProjectBar onOpen={() => setPage('script')} />
+      {inTeam && (
+        <nav className="nav-grid" aria-label={t('nav.label')}>
+          <button
+            className={`nav-btn ${page === 'team' ? 'active' : ''}`}
+            aria-current={page === 'team' ? 'page' : undefined}
+            onClick={() => setPage((p) => (p === 'team' ? 'script' : 'team'))}
+            title={t('team.home')}
+          >
+            <Users />
+            <span>{t('team.home')}</span>
+          </button>
+        </nav>
+      )}
       {activeProjectId && (
         <nav className="nav-grid" data-tour="nav-grid" aria-label={t('nav.label')}>
           {NAV.map(({ page: target, key, icon: Icon }) => (
@@ -366,21 +420,47 @@ function SidebarContent({ onToggleTheme }: { onToggleTheme(): void }): React.JSX
       )}
       {activeProjectId && <SidebarTree onOpen={() => setPage('script')} />}
       <div className="sidebar-footer">
+        <div className="sidebar-footer-row">
+          <button
+            className={`icon-btn settings-btn ${page === 'settings' ? 'active' : ''}`}
+            onClick={() => setPage((p) => (p === 'settings' ? 'script' : 'settings'))}
+            title={t('settings.open')}
+          >
+            <Settings />
+            {t('settings.open')}
+          </button>
+          <HelpButton />
+          <button
+            className="icon-btn theme-btn"
+            onClick={onToggleTheme}
+            title={t('settings.toggleTheme')}
+          >
+            <SunMoon />
+          </button>
+        </div>
         <button
-          className={`icon-btn settings-btn ${page === 'settings' ? 'active' : ''}`}
-          onClick={() => setPage((p) => (p === 'settings' ? 'script' : 'settings'))}
-          title={t('settings.open')}
+          className={`sidebar-account ${page === 'account' ? 'active' : ''}`}
+          title={user ? t('account.title') : t('account.signIn')}
+          onClick={() => setPage(user ? 'account' : 'login')}
         >
-          <Settings />
-          {t('settings.open')}
-        </button>
-        <HelpButton />
-        <button
-          className="icon-btn theme-btn"
-          onClick={onToggleTheme}
-          title={t('settings.toggleTheme')}
-        >
-          <SunMoon />
+          <span className="sidebar-account-avatar">
+            {user ? (
+              <CloudAvatar name={cloudName(user)} avatar={user.avatar} />
+            ) : (
+              <span className="cloud-avatar guest">
+                <UserRound />
+              </span>
+            )}
+          </span>
+          <span className="sidebar-account-text">
+            <span className="sidebar-account-name">
+              {user ? cloudName(user) : t('account.signIn')}
+            </span>
+            <span className="sidebar-account-hint">
+              {user ? user.email : t('account.guestHint')}
+            </span>
+          </span>
+          <ChevronRight />
         </button>
       </div>
     </>

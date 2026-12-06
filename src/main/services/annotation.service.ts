@@ -48,10 +48,17 @@ function assertLine(db: Database.Database, chapterId: string, lineId: string): v
   }
 }
 
+/** The account that wrote a note, and the name it went by at the time. */
+export interface AnnotationAuthor {
+  id: number
+  name: string
+}
+
 export function createAnnotation(
   projectId: string,
   chapterId: string,
-  input: AnnotationInput
+  input: AnnotationInput,
+  author: AnnotationAuthor | null
 ): Annotation {
   const db = getDb()
   assertChapter(db, projectId, chapterId)
@@ -62,8 +69,8 @@ export function createAnnotation(
   db.transaction(() => {
     db.prepare(
       `INSERT INTO annotations (id, project_id, chapter_id, line_id, quote, body, status,
-         link_chapter_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         link_chapter_id, created_by, created_by_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       projectId,
@@ -73,6 +80,8 @@ export function createAnnotation(
       input.body,
       input.status,
       input.linkChapterId,
+      author?.id ?? null,
+      author?.name ?? '',
       now,
       now
     )

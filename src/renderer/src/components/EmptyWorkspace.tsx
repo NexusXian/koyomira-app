@@ -1,9 +1,15 @@
 import { useT } from '../stores/settings'
 import { promptNewProject, useWorkspace } from '../stores/workspace'
-import { FilePlus2, FolderInput } from 'lucide-react'
+import { FilePlus2, FolderInput, Users } from 'lucide-react'
 
 /** Shown when no project is open: large entry cards for creating or importing a project. */
-export function EmptyWorkspace({ onOpen }: { onOpen(): void }): React.JSX.Element {
+export function EmptyWorkspace({
+  onOpen,
+  onJoinTeam
+}: {
+  onOpen(): void
+  onJoinTeam?(): void
+}): React.JSX.Element {
   const t = useT()
   const importProject = useWorkspace((s) => s.importProject)
 
@@ -35,6 +41,15 @@ export function EmptyWorkspace({ onOpen }: { onOpen(): void }): React.JSX.Elemen
           <span className="welcome-label">{t('project.import')}</span>
           <span className="welcome-desc">{t('project.importDesc')}</span>
         </button>
+        {onJoinTeam && (
+          <button className="welcome-card" onClick={onJoinTeam}>
+            <span className="welcome-icon import">
+              <Users />
+            </span>
+            <span className="welcome-label">{t('team.join')}</span>
+            <span className="welcome-desc">{t('team.joinDesc')}</span>
+          </button>
+        )}
       </div>
     </main>
   )

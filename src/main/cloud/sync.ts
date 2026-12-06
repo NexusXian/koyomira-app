@@ -13,6 +13,7 @@ import type {
 import { exportProject, importProjectInto } from '../services/projectFile.service'
 import { listProjects, removeProject } from '../services/project.service'
 import { getSettings, updateSettings } from '../settings'
+import { isTeamProject } from '../team/state'
 import * as client from './client'
 import {
   getCloudByLocal,
@@ -21,14 +22,7 @@ import {
   saveCloudProject,
   type CloudProjectRow
 } from './state'
-import {
-  clearSession,
-  getBaseUrl,
-  getLastSyncAt,
-  getUser,
-  setBaseUrl,
-  setLastSyncAt
-} from './store'
+import { clearSession, getLastSyncAt, getUser, setLastSyncAt } from './store'
 
 let syncing = false
 let error: string | null = null
@@ -47,7 +41,7 @@ function stable(value: unknown): unknown {
 }
 
 /** A content hash that ignores the export timestamp and object key order. */
-function projectHash(json: string): string {
+export function projectHash(json: string): string {
   const document = JSON.parse(json) as Record<string, unknown>
   delete document.exportedAt
   return createHash('sha256')
@@ -82,7 +76,6 @@ export function getCloudStatus(): CloudStatus {
   if (user && !client.hasSession()) clearSession()
   return {
     user: user && client.hasSession() ? user : null,
-    baseUrl: getBaseUrl(),
     syncing,
     lastSyncAt: getLastSyncAt(),
     message: null,
@@ -98,8 +91,14 @@ export function emitCloudStatus(): void {
   }
 }
 
+/** Validates the persisted session on launch and clears it when it has expired. */
+export async function restoreCloudSession(): Promise<void> {
+  if (!getUser()) return
+  await client.restoreSession()
+  emitCloudStatus()
+}
+
 export async function cloudLogin(input: {
-  baseUrl: string
   account: string
   password: string
 }): Promise<CloudStatus> {
@@ -126,10 +125,8 @@ export async function cloudRegister(input: CloudRegisterInput): Promise<CloudSta
   error = null
   conflicts = []
   try {
-    setBaseUrl(input.baseUrl)
     await client.register(input)
     await client.login({
-      baseUrl: input.baseUrl,
       account: input.username,
       password: input.password
     })
@@ -147,18 +144,6 @@ export async function cloudRegisterCode(email: string): Promise<CloudActionResul
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Could not send code' }
   }
-}
-
-export function cloudConfigure(baseUrl: string): CloudStatus {
-  try {
-    setBaseUrl(baseUrl)
-    error = null
-    conflicts = []
-  } catch (err) {
-    error = err instanceof Error ? err.message : 'Invalid server address'
-  }
-  emitCloudStatus()
-  return getCloudStatus()
 }
 
 export async function cloudUpdateProfile(input: CloudProfileInput): Promise<CloudStatus> {
@@ -287,7 +272,8 @@ export async function cloudSync(): Promise<CloudSyncResult> {
   try {
     const manifest = await client.manifest()
     const serverById = new Map(manifest.map((project) => [project.project_id, project]))
-    const localProjects = listProjects()
+    // Team projects sync through the team API; a personal cloud copy of one is left alone.
+    const localProjects = listProjects().filter((project) => !isTeamProject(project.id))
     const localIds = new Set(localProjects.map((project) => project.id))
     const rows = listCloudProjects()
     const byCloud = new Map(rows.map((row) => [row.cloud_id, row]))
@@ -297,6 +283,7 @@ export async function cloudSync(): Promise<CloudSyncResult> {
     }
 
     for (const server of manifest) {
+      if (isTeamProject(server.project_id)) continue
       const row = byCloud.get(server.project_id) ?? null
       if (server.deleted_at) {
         if (localIds.has(server.project_id)) {
@@ -393,6 +380,7 @@ export async function resolveCloudConflict(
   syncing = true
   emitCloudStatus()
   try {
+    if (isTeamProject(cloudId)) throw new Error('Team projects sync through their team')
     const manifest = await client.manifest()
     const server = manifest.find((project) => project.project_id === cloudId)
     if (resolution === 'cloud') {
