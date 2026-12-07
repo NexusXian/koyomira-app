@@ -375,7 +375,7 @@ export function AISettings(): React.JSX.Element {
 
   if (loading) {
     return (
-      <section className="settings-group">
+      <section className="settings-group" data-tour="settings-ai">
         <h3>{t('ai.settings.title')}</h3>
         <div className="settings-row">
           <span className="muted">{t('ai.settings.loading')}</span>
@@ -386,7 +386,7 @@ export function AISettings(): React.JSX.Element {
 
   return (
     <>
-      <section className="settings-group">
+      <section className="settings-group" data-tour="settings-ai">
         <h3>{t('ai.settings.title')}</h3>
         <div className="settings-row">
           <span className="settings-text">

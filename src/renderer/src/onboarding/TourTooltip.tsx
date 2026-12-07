@@ -50,6 +50,9 @@ export function TourTooltip({
         <span style={{ width: `${percent}%` }} />
       </div>
       <div className="tour-actions">
+        <button type="button" className="ghost tour-skip" onClick={onSkip}>
+          {t('tour.skip')}
+        </button>
         {hasPrev && (
           <button type="button" className="ghost" onClick={onPrevious}>
             {t('tour.back')}

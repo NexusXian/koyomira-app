@@ -105,7 +105,7 @@ export function UpdateSettings(): React.JSX.Element {
   }
 
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-tour="settings-update">
       <h3>{t('update.title')}</h3>
 
       {loaded && (

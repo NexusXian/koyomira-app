@@ -5,7 +5,7 @@ import { cloudName, useCloud } from '../../stores/cloud'
 import { useSettings, useT } from '../../stores/settings'
 import { copyText } from '../clipboard'
 import { formatTime } from '../format'
-import type { AIMessage } from '../types'
+import type { AIApplyAction, AIMessage } from '../types'
 import { AIMarkdown } from './AIMarkdown'
 
 export function AIChatMessage({
@@ -14,7 +14,8 @@ export function AIChatMessage({
   onRegenerate,
   onSaveDraft,
   onContinue,
-  onDelete
+  onDelete,
+  actions
 }: {
   message: AIMessage
   sending: boolean
@@ -22,6 +23,8 @@ export function AIChatMessage({
   onSaveDraft?(): void
   onContinue?(): void
   onDelete(): void
+  /** Offer the reply to the document the writer has open, such as the outline or the scene. */
+  actions?: readonly AIApplyAction[]
 }): React.JSX.Element {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
@@ -77,6 +80,13 @@ export function AIChatMessage({
             message.content
           )}
         </div>
+        {assistant && message.status === 'complete' && message.content && actions?.length && (
+          <div className="ai-apply-row">
+            {actions.map((action) => (
+              <ApplyButton key={action.title} action={action} />
+            ))}
+          </div>
+        )}
         <div className="ai-message-actions">
           {message.status !== 'streaming' && message.content && (
             <button
@@ -137,5 +147,22 @@ export function AIChatMessage({
         </div>
       </div>
     </article>
+  )
+}
+
+function ApplyButton({ action }: { action: AIApplyAction }): React.JSX.Element {
+  const [applied, setApplied] = useState(false)
+  const run = (): void => {
+    void Promise.resolve(action.run()).then((ok) => {
+      if (!ok) return
+      setApplied(true)
+      window.setTimeout(() => setApplied(false), 1500)
+    })
+  }
+  return (
+    <button type="button" className="ghost ai-apply" onClick={run}>
+      {applied ? <Check /> : <action.icon />}
+      {applied ? (action.done ?? action.title) : action.title}
+    </button>
   )
 }

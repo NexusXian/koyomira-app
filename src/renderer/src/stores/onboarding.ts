@@ -15,6 +15,8 @@ interface OnboardingState {
   showWelcome(): void
   closeWelcome(): void
   start(id?: TourId): void
+  /** Starts a feature tour the first time its feature opens; does nothing once seen. */
+  offer(id: TourId): void
   next(): void
   previous(): void
   skip(): void
@@ -68,12 +70,23 @@ export const useOnboarding = create<OnboardingState>((set, get) => ({
 
   start: (id = 'basics') => {
     if (!get().active) returnPage = useNav.getState().page
+    const { onboarding } = useSettings.getState().settings
+    if (!onboarding.seenTours.includes(id)) {
+      record({ seenTours: [...onboarding.seenTours, id] })
+    }
     set({
       active: true,
       tourId: id,
       currentStep: nextShown(id, 0),
       steps: applicableSteps(id)
     })
+  },
+
+  offer: (id) => {
+    if (get().active || get().welcomeOpen) return
+    if (applicableSteps(id).length === 0) return
+    if (useSettings.getState().settings.onboarding.seenTours.includes(id)) return
+    get().start(id)
   },
 
   next: () =>

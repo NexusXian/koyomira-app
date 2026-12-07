@@ -1,5 +1,11 @@
 import type { Condition, Effect, ScriptLineDraft } from '../../../shared/types'
 
+/** The editor's drag of a whole line, started from its grip; the data is the line id. */
+export const LINE_DRAG_TYPE = 'application/x-koyomira-line'
+
+/** A text selection dragged out of a line; the data names the line and the selected range. */
+export const LINE_TEXT_DRAG_TYPE = 'application/x-koyomira-line-text'
+
 export interface LineScope {
   characterIds: ReadonlySet<string>
   sceneIds: ReadonlySet<string>

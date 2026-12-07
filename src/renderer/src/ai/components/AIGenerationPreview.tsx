@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import type { Character, ID } from '../../../../shared/types'
 import { useT } from '../../stores/settings'
 import { copyText } from '../clipboard'
-import { diffLines } from '../diff'
+import { diffRows } from '../diff'
 import { insertGeneratedText, replaceGeneratedText } from '../insert'
 import { useAI } from '../store'
 import type { AIToolResult } from '../types'
@@ -17,6 +17,7 @@ export function AIGenerationPreview({
   characters,
   characterId = null,
   replaceLineIds,
+  replaceScene = false,
   allowInsert = true,
   initialIndex = 0,
   initialTab = 'preview',
@@ -30,6 +31,8 @@ export function AIGenerationPreview({
   characters: readonly Character[]
   characterId?: ID | null
   replaceLineIds?: readonly ID[]
+  /** True when every line of the scene is replaced, so the confirmation names the scene. */
+  replaceScene?: boolean
   allowInsert?: boolean
   initialIndex?: number
   initialTab?: 'preview' | 'compare'
@@ -46,7 +49,9 @@ export function AIGenerationPreview({
   const result = results[index]
   const replacing = (replaceLineIds?.length ?? 0) > 0
   const actionLabel = replacing
-    ? t(inserted ? 'ai.preview.replaceDone' : 'ai.preview.replace')
+    ? replaceScene
+      ? t(inserted ? 'ai.preview.replaceSceneDone' : 'ai.preview.replaceScene')
+      : t(inserted ? 'ai.preview.replaceDone' : 'ai.preview.replace')
     : t(inserted ? 'ai.preview.insertDone' : 'ai.preview.insert')
 
   if (!result) return <></>
@@ -68,7 +73,7 @@ export function AIGenerationPreview({
     if (
       replacing
         ? !window.confirm(
-            t('ai.preview.replaceConfirm', {
+            t(replaceScene ? 'ai.preview.replaceSceneConfirm' : 'ai.preview.replaceConfirm', {
               scene: sceneTitle,
               n: replaceLineIds?.length ?? 0
             })
@@ -92,7 +97,7 @@ export function AIGenerationPreview({
     }
   }
 
-  const diff = diffLines(original, result.content)
+  const diff = diffRows(original, result.content)
 
   return createPortal(
     <div className="modal-backdrop ai-preview-backdrop" onMouseDown={onClose}>
@@ -162,12 +167,16 @@ export function AIGenerationPreview({
                 <span>{t('ai.preview.generated')}</span>
               </div>
               <div className="ai-preview-diff-body">
-                {diff.map((line, lineIndex) => (
-                  <div key={lineIndex} className={`ai-diff-line ${line.kind}`}>
-                    <span className="ai-diff-mark">
-                      {line.kind === 'add' ? '+' : line.kind === 'remove' ? '−' : ' '}
-                    </span>
-                    <span>{line.text}</span>
+                {diff.map((row, lineIndex) => (
+                  <div key={lineIndex} className="ai-diff-row">
+                    <div className={`ai-diff-cell ${row.left.kind}`}>
+                      <span className="ai-diff-line-no">{row.left.number ?? ''}</span>
+                      <span className="ai-diff-text">{row.left.text}</span>
+                    </div>
+                    <div className={`ai-diff-cell ${row.right.kind}`}>
+                      <span className="ai-diff-line-no">{row.right.number ?? ''}</span>
+                      <span className="ai-diff-text">{row.right.text}</span>
+                    </div>
                   </div>
                 ))}
               </div>

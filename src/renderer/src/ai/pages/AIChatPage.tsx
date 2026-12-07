@@ -8,14 +8,14 @@ import { AIWelcome } from '../components/AIWelcome'
 import { formatTime } from '../format'
 import { AI_TYPE_KEYS } from '../meta'
 import { useAI } from '../store'
-import type { AIContextGroup, AIContextReference, AIProjectData } from '../types'
+import type { AIContextReference, AIProjectData } from '../types'
 
 export function AIChatPage({
   data,
-  groups
+  contextRefs
 }: {
   data: AIProjectData
-  groups: readonly AIContextGroup[]
+  contextRefs: readonly AIContextReference[]
 }): React.JSX.Element {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
@@ -49,13 +49,6 @@ export function AIChatPage({
         : [],
     [allMessages, conversation]
   )
-  const selectedIds = conversation?.contextIds
-  const contextRefs = useMemo(() => {
-    const byId = new Map(groups.flatMap((group) => group.items.map((item) => [item.id, item])))
-    return (selectedIds ?? [])
-      .map((id) => byId.get(id))
-      .filter((item): item is AIContextReference => Boolean(item))
-  }, [groups, selectedIds])
   const recent = useMemo(
     () =>
       conversations
@@ -180,6 +173,7 @@ export function AIChatPage({
         contextRefs={contextRefs}
         onRemoveContext={(id) => removeContext(id)}
         onOpenContext={openContext}
+        dataTour="ai-chat-input"
       />
     </main>
   )

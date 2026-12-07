@@ -4,6 +4,7 @@ import { Check, X } from 'lucide-react'
 import type { Chapter, ExportFormat, ExportOptions, ID } from '../../../shared/types'
 import { EXPORT_FORMATS } from '../../../shared/types'
 import type { MessageKey } from '../../../shared/messages'
+import { useTutorialOffer } from '../onboarding/useTutorialOffer'
 import { useT } from '../stores/settings'
 import { useWorkspace } from '../stores/workspace'
 
@@ -46,6 +47,7 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
   const [selected, setSelected] = useState<ID[]>([])
   const [flags, setFlags] = useState<Flags>(ALL_ON)
   const [busy, setBusy] = useState(false)
+  useTutorialOffer('export')
 
   const root = chapters.filter((c) => c.parentId === null)
   const scenesOf = (id: ID): Chapter[] => chapters.filter((c) => c.parentId === id)
@@ -81,7 +83,12 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
         <label className="modal-title">{t('export.title')}</label>
-        <div className="segmented export-formats" role="radiogroup" aria-label={t('export.format')}>
+        <div
+          className="segmented export-formats"
+          role="radiogroup"
+          aria-label={t('export.format')}
+          data-tour="export-formats"
+        >
           {EXPORT_FORMATS.map((f) => (
             <button
               key={f}
@@ -95,7 +102,7 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
             </button>
           ))}
         </div>
-        <div className="form-field">
+        <div className="form-field" data-tour="export-scope">
           <span>{t('export.scope')}</span>
           <ul className="export-tree">
             {root.map((node) => {
@@ -131,7 +138,7 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
             })}
           </ul>
         </div>
-        <div className="form-field">
+        <div className="form-field" data-tour="export-options">
           <span>{t('export.contains')}</span>
           <ul className="export-flags">
             {(Object.keys(OPTION_KEY) as Array<keyof typeof OPTION_KEY>).map((key) => (
@@ -148,7 +155,7 @@ export function ExportDialog({ onClose }: { onClose(): void }): React.JSX.Elemen
             ))}
           </ul>
         </div>
-        <div className="row-actions modal-actions">
+        <div className="row-actions modal-actions" data-tour="export-actions">
           <button type="button" onClick={onClose}>
             <X />
             {t('common.cancel')}

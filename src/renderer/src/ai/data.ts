@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Character, Outline, ScriptLineDraft } from '../../../shared/types'
+import type { Character, Outline, ScriptLine, ScriptLineDraft } from '../../../shared/types'
 import type { TFunction } from '../stores/settings'
 import { useT } from '../stores/settings'
+import { useOutline } from '../stores/outline'
 import { useTerms } from '../stores/terms'
 import { useThreads } from '../stores/threads'
 import { useWorkspace } from '../stores/workspace'
@@ -79,6 +80,11 @@ export function useAIProjectData(): AIProjectData {
     projectId: string | null
     outline: Outline | null
   }>({ projectId: null, outline: null })
+  const [allLinesState, setAllLinesState] = useState<{
+    projectId: string | null
+    lines: ScriptLine[]
+  }>({ projectId: null, lines: [] })
+  const outlineStatus = useOutline((s) => (s.projectId === projectId ? s.status : null))
 
   useEffect(() => {
     if (!projectId) return
@@ -86,8 +92,9 @@ export function useAIProjectData(): AIProjectData {
     if (threadsProjectId !== projectId) void useThreads.getState().load(projectId)
   }, [projectId, termsProjectId, threadsProjectId])
 
+  // The chat column can stay open while the outline is edited, so the snapshot follows each save.
   useEffect(() => {
-    if (!projectId) return
+    if (!projectId || (outlineStatus && outlineStatus !== 'saved')) return
     let alive = true
     void window.api.outlines
       .get(projectId)
@@ -100,14 +107,32 @@ export function useAIProjectData(): AIProjectData {
     return () => {
       alive = false
     }
-  }, [projectId])
+  }, [projectId, outlineStatus])
 
   const scenes = useMemo(() => scenesInOrder(chapters), [chapters])
+  const chapterCount = chapters.length
+  // Switching scenes flushes the old one, so this snapshot names lines picked in any scene.
+  useEffect(() => {
+    if (!projectId) return
+    let alive = true
+    void window.api.lines
+      .listProject(projectId)
+      .then((lines) => {
+        if (alive) setAllLinesState({ projectId, lines })
+      })
+      .catch(() => {
+        if (alive) setAllLinesState({ projectId: null, lines: [] })
+      })
+    return () => {
+      alive = false
+    }
+  }, [projectId, activeSceneId, chapterCount])
   const ready =
     Boolean(projectId) &&
     termsProjectId === projectId &&
     threadsProjectId === projectId &&
-    outlineState.projectId === projectId
+    outlineState.projectId === projectId &&
+    allLinesState.projectId === projectId
 
   return {
     project,
@@ -120,6 +145,7 @@ export function useAIProjectData(): AIProjectData {
     outline: outlineState.projectId === projectId ? outlineState.outline : null,
     activeSceneId,
     activeLines,
+    allLines: allLinesState.projectId === projectId ? allLinesState.lines : [],
     ready
   }
 }
@@ -127,6 +153,29 @@ export function useAIProjectData(): AIProjectData {
 export function useAIContextGroups(data: AIProjectData): AIContextGroup[] {
   const t = useT()
   return useMemo(() => buildContextGroups(data, t), [data, t])
+}
+
+/** References for selected line ids, including lines of scenes that are not open. */
+export function useAIContextLineRefs(data: AIProjectData): Map<string, AIContextReference> {
+  const t = useT()
+  const { allLines, activeSceneId, characters } = data
+  return useMemo(() => {
+    const characterById = new Map(characters.map((character) => [character.id, character]))
+    const index = new Map<string, AIContextReference>()
+    for (const line of allLines) {
+      // The open scene resolves from the editor, where unsaved edits are visible.
+      if (line.chapterId === activeSceneId) continue
+      const ref = lineContextItem(line, characterById, t)
+      index.set(ref.id, ref)
+    }
+    return index
+  }, [allLines, activeSceneId, characters, t])
+}
+
+/** Ids of every saved line, so a scene switch does not drop line contexts picked elsewhere. */
+export function useAIProjectLineIds(data: AIProjectData): ReadonlySet<string> {
+  const { allLines } = data
+  return useMemo(() => new Set(allLines.map((line) => contextId('line', line.id))), [allLines])
 }
 
 export function buildContextGroups(data: AIProjectData, t: TFunction): AIContextGroup[] {
@@ -276,8 +325,11 @@ export function buildContextGroups(data: AIProjectData, t: TFunction): AIContext
 
 export function resolveContextRefs(
   ids: readonly string[],
-  groups: readonly AIContextGroup[]
+  groups: readonly AIContextGroup[],
+  lineRefs?: ReadonlyMap<string, AIContextReference>
 ): AIContextReference[] {
   const byId = new Map(groups.flatMap((group) => group.items.map((item) => [item.id, item])))
-  return ids.map((id) => byId.get(id)).filter((item): item is AIContextReference => Boolean(item))
+  return ids
+    .map((id) => byId.get(id) ?? lineRefs?.get(id))
+    .filter((item): item is AIContextReference => Boolean(item))
 }

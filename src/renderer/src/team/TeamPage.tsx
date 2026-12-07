@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw, X } from 'lucide-react'
 import { roleAllows } from '../../../shared/team'
+import { useTutorialOffer } from '../onboarding/useTutorialOffer'
+import { useNav } from '../stores/nav'
 import { useSettings, useT } from '../stores/settings'
 import { useTeam, useScopeTeam } from '../stores/team'
 import { InvitationsTab } from './InvitationsTab'
@@ -28,6 +30,8 @@ export function TeamPage({ onClose }: { onClose(): void }): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('projects')
   const [membersFor, setMembersFor] = useState<string | null>(null)
   const teamId = team?.id ?? null
+  const onTeamPage = useNav((s) => s.page === 'team')
+  useTutorialOffer('team', Boolean(team) && onTeamPage)
 
   useEffect(() => {
     void load()
@@ -63,8 +67,8 @@ export function TeamPage({ onClose }: { onClose(): void }): React.JSX.Element {
   )
 
   return (
-    <main className="editor team-page">
-      <div className="editor-head team-head">
+    <main className="editor team-page" data-tour="team-page">
+      <div className="editor-head team-head" data-tour="team-head">
         <TeamAvatar name={team.name} avatar={team.avatar} size="large" />
         <h2>{team.name}</h2>
         <RoleBadge role={team.role} />
@@ -91,7 +95,7 @@ export function TeamPage({ onClose }: { onClose(): void }): React.JSX.Element {
         </p>
       )}
 
-      <div className="segmented team-tabs">
+      <div className="segmented team-tabs" data-tour="team-tabs">
         {tabs.map((item) => (
           <button
             key={item}

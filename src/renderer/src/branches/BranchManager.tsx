@@ -5,6 +5,7 @@ import { useSettings, useT } from '../stores/settings'
 import { useNav } from '../stores/nav'
 import { useWorkspace } from '../stores/workspace'
 import { MenuButton } from '../components/Menu'
+import { useTutorialOffer } from '../onboarding/useTutorialOffer'
 import { BranchDialog } from './BranchDialog'
 import { BranchDiff } from './BranchDiff'
 import { BranchMergeDialog } from './BranchMergeDialog'
@@ -23,6 +24,7 @@ export function BranchManager({ onClose }: { onClose(): void }): React.JSX.Eleme
   const [dialog, setDialog] = useState<'create' | ScriptBranch | null>(null)
   const [diffBranchId, setDiffBranchId] = useState<ID | null>(null)
   const [mergeBranchId, setMergeBranchId] = useState<ID | null>(null)
+  useTutorialOffer('branch')
 
   useEffect(() => {
     void (async () => {
@@ -64,7 +66,7 @@ export function BranchManager({ onClose }: { onClose(): void }): React.JSX.Eleme
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
       >
-        <div className="branch-manager-head">
+        <div className="branch-manager-head" data-tour="branch-head">
           <div>
             <h3>{t('branch.heading')}</h3>
             <p className="muted">{t('branch.headingHint')}</p>
@@ -82,7 +84,7 @@ export function BranchManager({ onClose }: { onClose(): void }): React.JSX.Eleme
 
         {branches.length === 0 && <p className="muted branch-empty">{t('branch.empty')}</p>}
 
-        <ul className="branch-list">
+        <ul className="branch-list" data-tour="branch-list">
           {branches.map((branch) => {
             const active = branch.id === activeBranchId
             return (
@@ -101,7 +103,7 @@ export function BranchManager({ onClose }: { onClose(): void }): React.JSX.Eleme
                       )}
                     </span>
                   </div>
-                  <span className="row-actions">
+                  <span className="row-actions" data-tour="branch-actions">
                     {branch.status === 'active' &&
                       (active ? (
                         <button onClick={() => void exitBranch()}>{t('branch.exit')}</button>

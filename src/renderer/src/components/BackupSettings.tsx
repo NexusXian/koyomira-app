@@ -97,7 +97,7 @@ export function BackupSettings(): React.JSX.Element {
   }
 
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-tour="settings-backup">
       <h3>{t('backup.title')}</h3>
       <div className="settings-row">
         <span className="settings-text">

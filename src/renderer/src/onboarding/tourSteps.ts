@@ -1,31 +1,52 @@
 import {
   BookMarked,
+  Bot,
   CalendarClock,
   Camera,
   ChartColumn,
+  Check,
   ClipboardCopy,
+  Cloud,
   Command,
   Compass,
+  Database,
+  Download,
+  Feather,
   FolderOpen,
   GitBranch,
+  GitCompare,
+  GitMerge,
+  Keyboard,
   LayoutGrid,
+  Layers,
+  ListChecks,
   ListTree,
   Maximize2,
+  MessageSquareText,
   NotebookPen,
+  Palette,
   PanelsTopLeft,
   PenLine,
   Plus,
+  RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
+  Sparkles,
   StickyNote,
   Users,
+  UsersRound,
   Variable,
   Workflow,
   type LucideIcon
 } from 'lucide-react'
 import type { MessageKey } from '../../../shared/messages'
+import { useAI } from '../ai/store'
+import { useCloud } from '../stores/cloud'
 import { useLayout, type PanelKey } from '../stores/layout'
 import type { Page } from '../stores/nav'
+import { useOverlays } from '../stores/overlays'
+import { useTeam } from '../stores/team'
 import { useWorkspace } from '../stores/workspace'
 
 export interface TourStep {
@@ -44,14 +65,25 @@ export interface TourStep {
   prepare?(): void
 }
 
-export type TourId = 'basics' | 'features'
+export type TourId =
+  'basics' | 'features' | 'assistant' | 'ai' | 'branch' | 'export' | 'settings' | 'cloud' | 'team'
 
 const hasProject = (): boolean => Boolean(useWorkspace.getState().activeProjectId)
 const sidebarOpen = (): boolean => !useLayout.getState().collapsed.left
-const rightPanelOpen = (): boolean => hasProject() && !useLayout.getState().collapsed.right
+const rightPanelOpen = (): boolean =>
+  hasProject() && !useLayout.getState().collapsed.right && !useLayout.getState().assistantOpen
 const sceneOpen = (): boolean => Boolean(useWorkspace.getState().activeChapterId)
 const tabsOpen = (): boolean => useWorkspace.getState().tabs.length > 0
 const expand = (id: PanelKey) => (): void => useLayout.getState().expandSection(id)
+const signedIn = (): boolean => Boolean(useCloud.getState().status.user)
+const inTeam = (): boolean => Boolean(useTeam.getState().scope)
+const hasBranches = (): boolean => useWorkspace.getState().branches.length > 0
+const openAssistant = (): void => useLayout.getState().setAssistantOpen(true)
+const openBranchManager = (): void => useOverlays.getState().setBranchOpen(true)
+const openExport = (): void => useOverlays.getState().setExportOpen(true)
+const openContext = (): void => {
+  if (!useAI.getState().contextPanelOpen) useAI.getState().toggleContextPanel()
+}
 
 const basics: TourStep[] = [
   {
@@ -280,4 +312,293 @@ const features: TourStep[] = [
   }
 ]
 
-export const TOURS: Record<TourId, TourStep[]> = { basics, features }
+const assistant: TourStep[] = [
+  {
+    id: 'assistant-panel',
+    target: '[data-tour="assistant-panel"]',
+    titleKey: 'tour.assistant.panel.title',
+    descriptionKey: 'tour.assistant.panel.description',
+    placement: 'left',
+    icon: Feather,
+    route: 'script',
+    when: hasProject,
+    prepare: openAssistant
+  },
+  {
+    id: 'assistant-reading',
+    target: '[data-tour="assistant-reading"]',
+    titleKey: 'tour.assistant.reading.title',
+    descriptionKey: 'tour.assistant.reading.description',
+    placement: 'left',
+    icon: Layers,
+    when: () => hasProject() && sceneOpen()
+  },
+  {
+    id: 'assistant-input',
+    target: '[data-tour="assistant-input"]',
+    titleKey: 'tour.assistant.input.title',
+    descriptionKey: 'tour.assistant.input.description',
+    placement: 'left',
+    icon: MessageSquareText,
+    when: hasProject
+  }
+]
+
+const ai: TourStep[] = [
+  {
+    id: 'ai-nav',
+    target: '[data-tour="ai-nav"]',
+    titleKey: 'tour.ai.nav.title',
+    descriptionKey: 'tour.ai.nav.description',
+    placement: 'right',
+    icon: Bot,
+    route: 'ai',
+    when: hasProject
+  },
+  {
+    id: 'ai-topbar',
+    target: '[data-tour="ai-topbar"]',
+    titleKey: 'tour.ai.topbar.title',
+    descriptionKey: 'tour.ai.topbar.description',
+    placement: 'bottom',
+    icon: Sparkles,
+    route: 'ai',
+    when: hasProject
+  },
+  {
+    id: 'ai-context',
+    target: '[data-tour="ai-context-panel"]',
+    titleKey: 'tour.ai.context.title',
+    descriptionKey: 'tour.ai.context.description',
+    placement: 'left',
+    icon: Layers,
+    route: 'ai',
+    when: hasProject,
+    prepare: openContext
+  },
+  {
+    id: 'ai-chat',
+    target: '[data-tour="ai-chat-input"]',
+    titleKey: 'tour.ai.chat.title',
+    descriptionKey: 'tour.ai.chat.description',
+    placement: 'top',
+    icon: MessageSquareText,
+    route: 'ai',
+    when: hasProject,
+    prepare: () => useAI.getState().setView('chat')
+  }
+]
+
+const branch: TourStep[] = [
+  {
+    id: 'branch-head',
+    target: '[data-tour="branch-head"]',
+    titleKey: 'tour.branch.head.title',
+    descriptionKey: 'tour.branch.head.description',
+    placement: 'bottom',
+    icon: GitBranch,
+    when: hasProject,
+    prepare: openBranchManager
+  },
+  {
+    id: 'branch-list',
+    target: '[data-tour="branch-list"]',
+    titleKey: 'tour.branch.list.title',
+    descriptionKey: 'tour.branch.list.description',
+    placement: 'top',
+    icon: GitMerge,
+    when: hasProject
+  },
+  {
+    id: 'branch-actions',
+    target: '[data-tour="branch-actions"]',
+    titleKey: 'tour.branch.actions.title',
+    descriptionKey: 'tour.branch.actions.description',
+    placement: 'left',
+    icon: GitCompare,
+    when: () => hasProject() && hasBranches()
+  }
+]
+
+const exportTour: TourStep[] = [
+  {
+    id: 'export-formats',
+    target: '[data-tour="export-formats"]',
+    titleKey: 'tour.export.formats.title',
+    descriptionKey: 'tour.export.formats.description',
+    placement: 'bottom',
+    icon: Download,
+    when: hasProject,
+    prepare: openExport
+  },
+  {
+    id: 'export-scope',
+    target: '[data-tour="export-scope"]',
+    titleKey: 'tour.export.scope.title',
+    descriptionKey: 'tour.export.scope.description',
+    placement: 'right',
+    icon: ListTree,
+    when: hasProject
+  },
+  {
+    id: 'export-options',
+    target: '[data-tour="export-options"]',
+    titleKey: 'tour.export.options.title',
+    descriptionKey: 'tour.export.options.description',
+    placement: 'right',
+    icon: ListChecks,
+    when: hasProject
+  },
+  {
+    id: 'export-actions',
+    target: '[data-tour="export-actions"]',
+    titleKey: 'tour.export.actions.title',
+    descriptionKey: 'tour.export.actions.description',
+    placement: 'top',
+    icon: Check,
+    when: hasProject
+  }
+]
+
+const settingsTour: TourStep[] = [
+  {
+    id: 'settings-page',
+    target: '[data-tour="settings-page"] .editor-head',
+    titleKey: 'tour.settings.page.title',
+    descriptionKey: 'tour.settings.page.description',
+    placement: 'bottom',
+    icon: Settings,
+    route: 'settings'
+  },
+  {
+    id: 'settings-appearance',
+    target: '[data-tour="settings-appearance"]',
+    titleKey: 'tour.settings.appearance.title',
+    descriptionKey: 'tour.settings.appearance.description',
+    placement: 'right',
+    icon: Palette,
+    route: 'settings'
+  },
+  {
+    id: 'settings-ai',
+    target: '[data-tour="settings-ai"]',
+    titleKey: 'tour.settings.ai.title',
+    descriptionKey: 'tour.settings.ai.description',
+    placement: 'right',
+    icon: Bot,
+    route: 'settings'
+  },
+  {
+    id: 'settings-cloud',
+    target: '[data-tour="settings-cloud"]',
+    titleKey: 'tour.settings.cloud.title',
+    descriptionKey: 'tour.settings.cloud.description',
+    placement: 'right',
+    icon: Cloud,
+    route: 'settings'
+  },
+  {
+    id: 'settings-backup',
+    target: '[data-tour="settings-backup"]',
+    titleKey: 'tour.settings.backup.title',
+    descriptionKey: 'tour.settings.backup.description',
+    placement: 'right',
+    icon: Database,
+    route: 'settings'
+  },
+  {
+    id: 'settings-shortcuts',
+    target: '[data-tour="settings-shortcuts"]',
+    titleKey: 'tour.settings.shortcuts.title',
+    descriptionKey: 'tour.settings.shortcuts.description',
+    placement: 'right',
+    icon: Keyboard,
+    route: 'settings'
+  },
+  {
+    id: 'settings-update',
+    target: '[data-tour="settings-update"]',
+    titleKey: 'tour.settings.update.title',
+    descriptionKey: 'tour.settings.update.description',
+    placement: 'right',
+    icon: RefreshCw,
+    route: 'settings'
+  }
+]
+
+const cloud: TourStep[] = [
+  {
+    id: 'cloud-page',
+    target: '[data-tour="account-page"] .editor-head',
+    titleKey: 'tour.cloud.page.title',
+    descriptionKey: 'tour.cloud.page.description',
+    placement: 'bottom',
+    icon: Cloud,
+    route: 'account'
+  },
+  {
+    id: 'cloud-workspaces',
+    target: '[data-tour="account-workspaces"]',
+    titleKey: 'tour.cloud.workspaces.title',
+    descriptionKey: 'tour.cloud.workspaces.description',
+    placement: 'right',
+    icon: FolderOpen,
+    route: 'account',
+    when: signedIn
+  },
+  {
+    id: 'cloud-teams',
+    target: '[data-tour="account-teams"]',
+    titleKey: 'tour.cloud.teams.title',
+    descriptionKey: 'tour.cloud.teams.description',
+    placement: 'right',
+    icon: UsersRound,
+    route: 'account',
+    when: signedIn
+  },
+  {
+    id: 'cloud-sync',
+    target: '[data-tour="account-sync"]',
+    titleKey: 'tour.cloud.sync.title',
+    descriptionKey: 'tour.cloud.sync.description',
+    placement: 'top',
+    icon: RefreshCw,
+    route: 'account',
+    when: signedIn
+  }
+]
+
+const team: TourStep[] = [
+  {
+    id: 'team-head',
+    target: '[data-tour="team-head"]',
+    titleKey: 'tour.team.head.title',
+    descriptionKey: 'tour.team.head.description',
+    placement: 'bottom',
+    icon: Users,
+    route: 'team',
+    when: inTeam
+  },
+  {
+    id: 'team-tabs',
+    target: '[data-tour="team-tabs"]',
+    titleKey: 'tour.team.tabs.title',
+    descriptionKey: 'tour.team.tabs.description',
+    placement: 'bottom',
+    icon: PanelsTopLeft,
+    route: 'team',
+    when: inTeam
+  }
+]
+
+export const TOURS: Record<TourId, TourStep[]> = {
+  basics,
+  features,
+  assistant,
+  ai,
+  branch,
+  export: exportTour,
+  settings: settingsTour,
+  cloud,
+  team
+}

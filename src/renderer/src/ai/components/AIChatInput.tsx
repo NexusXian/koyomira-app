@@ -1,6 +1,7 @@
 import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { useT } from '../../stores/settings'
+import { AI_REASONING_EFFORTS, type AIReasoningEffort } from '../../../../shared/ai'
+import { useSettings, useT } from '../../stores/settings'
 import type { AIContextReference } from '../types'
 
 const VISIBLE_TAGS = 6
@@ -14,7 +15,8 @@ export function AIChatInput({
   placeholder,
   contextRefs,
   onRemoveContext,
-  onOpenContext
+  onOpenContext,
+  dataTour
 }: {
   value: string
   onChange(value: string): void
@@ -25,11 +27,18 @@ export function AIChatInput({
   contextRefs: readonly AIContextReference[]
   onRemoveContext(id: string): void
   onOpenContext(): void
+  dataTour?: string
 }): React.JSX.Element {
   const t = useT()
+  const reasoning = useSettings((s) => s.settings.ai.reasoningEffort)
   const ref = useRef<HTMLTextAreaElement>(null)
   const canSend = value.trim().length > 0 && !sending
   const hidden = Math.max(0, contextRefs.length - VISIBLE_TAGS)
+
+  const setReasoning = (effort: AIReasoningEffort): void => {
+    const settings = useSettings.getState().settings
+    void useSettings.getState().update({ ai: { ...settings.ai, reasoningEffort: effort } })
+  }
 
   useEffect(() => {
     ref.current?.focus()
@@ -42,7 +51,7 @@ export function AIChatInput({
   }
 
   return (
-    <div className="ai-chat-input">
+    <div className="ai-chat-input" data-tour={dataTour}>
       <div className="ai-input-box">
         {contextRefs.length > 0 && (
           <div className="ai-input-tags">
@@ -117,8 +126,24 @@ export function AIChatInput({
         </div>
         <div className="ai-input-hint">
           <span>{sending ? t('ai.chat.thinking') : t('ai.chat.hint')}</span>
-          <span className="ai-input-context-count">
-            {t('ai.chat.contextCount', { n: contextRefs.length })}
+          <span className="ai-input-meta">
+            <label className="ai-reasoning" title={t('ai.settings.reasoningHint')}>
+              <span>{t('ai.chat.reasoning')}</span>
+              <select
+                value={reasoning}
+                aria-label={t('ai.settings.reasoning')}
+                onChange={(event) => setReasoning(event.target.value as AIReasoningEffort)}
+              >
+                {AI_REASONING_EFFORTS.map((effort) => (
+                  <option key={effort} value={effort}>
+                    {t(`ai.settings.reasoning.${effort}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="ai-input-context-count">
+              {t('ai.chat.contextCount', { n: contextRefs.length })}
+            </span>
           </span>
         </div>
       </div>

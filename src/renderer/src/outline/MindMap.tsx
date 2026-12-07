@@ -3,10 +3,13 @@ import MindElixir, { type MindElixirData, type NodeObj } from 'mind-elixir'
 import { en, ja, ru, zh_CN } from 'mind-elixir/i18n'
 import 'mind-elixir/style.css'
 import type { Language } from '../../../shared/settings'
+import { askTarget, type AskTarget } from '../ai/assistant'
 import { useSettings, useT } from '../stores/settings'
 import {
   inferChild,
+  locate,
   parseOutline,
+  serializeNode,
   serializeOutline,
   type OutlineNode,
   type OutlineTree
@@ -14,11 +17,15 @@ import {
 
 type Meta = Pick<OutlineNode, 'kind' | 'depth' | 'body' | 'checked' | 'ordered'>
 
+/** Selection events reach the listeners once `currentNodes` is up to date. */
+const SELECTION_EVENTS = ['selectNodes', 'unselectNodes', 'selectNewNode', 'refresh'] as const
+
 interface Props {
   value: string
   revision: number
   projectTitle: string
   onChange(markdown: string): void
+  onAskTarget(target: AskTarget | null): void
 }
 
 const LOCALES: Record<Language, typeof en> = { 'zh-CN': zh_CN, en, ja, ru }
@@ -67,16 +74,22 @@ function toData(tree: OutlineTree): MindElixirData<Meta> {
   return { nodeData: toMind(tree.root) }
 }
 
-export function MindMap({ value, revision, projectTitle, onChange }: Props): React.JSX.Element {
+export function MindMap({
+  value,
+  revision,
+  projectTitle,
+  onChange,
+  onAskTarget
+}: Props): React.JSX.Element {
   const t = useT()
   const language = useSettings((s) => s.settings.language)
   const hostRef = useRef<HTMLDivElement>(null)
   const reloadRef = useRef<(() => void) | null>(null)
   const virtualRef = useRef(true)
   const lastRef = useRef('')
-  const latest = useRef({ value, projectTitle, onChange })
+  const latest = useRef({ value, projectTitle, onChange, onAskTarget })
   useEffect(() => {
-    latest.current = { value, projectTitle, onChange }
+    latest.current = { value, projectTitle, onChange, onAskTarget }
   })
 
   useEffect(() => {
@@ -111,9 +124,26 @@ export function MindMap({ value, revision, projectTitle, onChange }: Props): Rea
       latest.current.onChange(md)
     }
 
+    // The selected node, as the rest of the outline would serialize it.
+    const report = (): void => {
+      const state = latest.current
+      const current = mind.currentNodes?.[0]?.nodeObj
+      const node =
+        current && current.id !== mind.nodeData.id
+          ? locate(
+              fromMind(mind.getData().nodeData as NodeObj<Meta>, { kind: 'heading', depth: 0 }),
+              current.id
+            )?.node
+          : null
+      state.onAskTarget(node ? askTarget(serializeNode(node)) : null)
+    }
+
     const onScheme = (e: MediaQueryListEvent): void => mind.changeTheme(themeFor(e.matches))
     darkQuery.addEventListener('change', onScheme)
-    void mind.init(load()).then(() => mind.bus?.addListener('linkDiv', emit))
+    void mind.init(load()).then(() => {
+      mind.bus?.addListener('linkDiv', emit)
+      for (const event of SELECTION_EVENTS) mind.bus?.addListener(event, report)
+    })
     reloadRef.current = () => {
       mind.refresh(load())
       mind.clearHistory?.()
@@ -122,6 +152,8 @@ export function MindMap({ value, revision, projectTitle, onChange }: Props): Rea
     return () => {
       darkQuery.removeEventListener('change', onScheme)
       mind.bus?.removeListener('linkDiv', emit)
+      for (const event of SELECTION_EVENTS) mind.bus?.removeListener(event, report)
+      latest.current.onAskTarget(null)
       mind.destroy()
       reloadRef.current = null
     }

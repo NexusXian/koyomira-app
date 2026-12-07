@@ -23,6 +23,7 @@ interface PreviewState {
   results: AIToolResult[]
   characterId: ID | null
   replaceLineIds: ID[]
+  replaceScene: boolean
   initialIndex: number
   initialTab: 'preview' | 'compare'
 }
@@ -50,6 +51,9 @@ export function AIToolsPage({
   const [results, setResults] = useState<AIToolResult[]>([])
   const [original, setOriginal] = useState('')
   const [replaceLineIds, setReplaceLineIds] = useState<ID[]>([])
+  const [replaceScene, setReplaceScene] = useState(false)
+  /** Lines the input was loaded from; edited text keeps them, so a polished scene still applies in place. */
+  const [sourceLineIds, setSourceLineIds] = useState<ID[] | null>(null)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<PreviewState | null>(null)
@@ -66,6 +70,8 @@ export function AIToolsPage({
     setResults([])
     setOriginal('')
     setReplaceLineIds([])
+    setReplaceScene(false)
+    setSourceLineIds(null)
     setError(null)
     setPreview(null)
   }
@@ -105,12 +111,23 @@ export function AIToolsPage({
         options,
         refs: contextRefs
       })
-      setResults(next)
-      setOriginal(tool.id === 'continue' ? '' : source)
-      setReplaceLineIds(
-        source === selectionText && tool.id !== 'continue' && tool.category !== 'plot'
+      const canReplace = tool.id !== 'continue' && tool.category !== 'plot'
+      const available = new Set(data.activeLines.map((line) => line.id))
+      const tracked = (sourceLineIds ?? []).filter((id) => available.has(id))
+      const inferred =
+        source === selectionText
           ? selectedLines.map((line) => line.id)
-          : []
+          : source === sceneText().trim()
+            ? data.activeLines.map((line) => line.id)
+            : []
+      const targetIds = canReplace ? (tracked.length > 0 ? tracked : inferred) : []
+      setResults(next)
+      setOriginal(source)
+      setReplaceLineIds(targetIds)
+      setReplaceScene(
+        tool.category !== 'plot' &&
+          targetIds.length > 0 &&
+          targetIds.length === data.activeLines.length
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : t('ai.tool.error'))
@@ -132,6 +149,7 @@ export function AIToolsPage({
       results,
       characterId,
       replaceLineIds,
+      replaceScene,
       initialIndex: index,
       initialTab: tab
     })
@@ -191,7 +209,10 @@ export function AIToolsPage({
                   <button
                     type="button"
                     className="ghost"
-                    onClick={() => setInput(selectedLinesText())}
+                    onClick={() => {
+                      setInput(selectedLinesText())
+                      setSourceLineIds(selectedLines.map((line) => line.id))
+                    }}
                   >
                     <MessageSquareText />
                     {t('ai.tool.useSelection')}
@@ -202,7 +223,10 @@ export function AIToolsPage({
                   className="ghost"
                   disabled={!activeScene}
                   title={activeScene ? t('ai.tool.useSceneHint') : t('ai.tool.noScene')}
-                  onClick={() => setInput(sceneText())}
+                  onClick={() => {
+                    setInput(sceneText())
+                    setSourceLineIds(data.activeLines.map((line) => line.id))
+                  }}
                 >
                   <Sparkles />
                   {t('ai.tool.useScene')}
@@ -365,6 +389,7 @@ export function AIToolsPage({
           characters={data.characters}
           characterId={preview.characterId}
           replaceLineIds={preview.replaceLineIds}
+          replaceScene={preview.replaceScene}
           allowInsert={tool.category !== 'plot'}
           onClose={() => setPreview(null)}
           onInserted={onOpenScene}

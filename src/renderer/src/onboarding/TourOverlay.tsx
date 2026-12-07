@@ -170,11 +170,19 @@ function Spotlight({ step }: { step: TourStep }): React.JSX.Element {
     window.addEventListener('resize', update)
     window.addEventListener('keydown', onKeydown, true)
     document.addEventListener('scroll', update, true)
+    // A dialog or panel that closes under the spotlight ends its tour instead of leaving it floating.
+    const mutations = new MutationObserver(() => {
+      if (useOnboarding.getState().active && target && !target.isConnected) {
+        useOnboarding.getState().skip()
+      }
+    })
+    mutations.observe(document.body, { childList: true, subtree: true })
     seek()
 
     return () => {
       cancelAnimationFrame(frame)
       observer?.disconnect()
+      mutations.disconnect()
       window.removeEventListener('resize', update)
       window.removeEventListener('keydown', onKeydown, true)
       document.removeEventListener('scroll', update, true)

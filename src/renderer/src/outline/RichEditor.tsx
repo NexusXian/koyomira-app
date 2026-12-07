@@ -22,21 +22,49 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import type { MessageKey } from '../../../shared/messages'
+import { askTarget, type AskTarget } from '../ai/assistant'
 import { useT } from '../stores/settings'
 
 interface Props {
   value: string
   revision: number
   onChange(markdown: string): void
+  onAskTarget(target: AskTarget | null): void
+}
+
+/** The selected blocks as Markdown; null for a collapsed selection. */
+function selectionTarget(editor: Editor): AskTarget | null {
+  const { from, to } = editor.state.selection
+  const { doc } = editor.state
+  if (from === to || !editor.markdown) return null
+  const start = doc.resolve(from)
+  const end = doc.resolve(to)
+  // Whole top-level blocks, so the Markdown keeps its headings and lists.
+  const blocks = doc.slice(
+    start.depth ? start.before(1) : from,
+    end.depth ? end.after(1) : to
+  ).content
+  if (!blocks.content.length) return null
+  return askTarget(
+    editor.markdown.serialize({
+      type: 'doc',
+      content: blocks.content.map((node) => node.toJSON())
+    })
+  )
 }
 
 /** WYSIWYG editor that reads and writes Markdown, so users never have to type the syntax. */
-export function RichEditor({ value, revision, onChange }: Props): React.JSX.Element {
+export function RichEditor({ value, revision, onChange, onAskTarget }: Props): React.JSX.Element {
   const t = useT()
   const onChangeRef = useRef(onChange)
   useEffect(() => {
     onChangeRef.current = onChange
   })
+  const askRef = useRef(onAskTarget)
+  useEffect(() => {
+    askRef.current = onAskTarget
+  })
+  useEffect(() => () => askRef.current(null), [])
 
   const editor = useEditor({
     extensions: [
@@ -48,7 +76,8 @@ export function RichEditor({ value, revision, onChange }: Props): React.JSX.Elem
     ],
     content: value,
     contentType: 'markdown',
-    onUpdate: ({ editor }) => onChangeRef.current(editor.getMarkdown())
+    onUpdate: ({ editor }) => onChangeRef.current(editor.getMarkdown()),
+    onSelectionUpdate: ({ editor }) => askRef.current(selectionTarget(editor))
   })
 
   // Content changed outside this view (project switch): replace without firing onUpdate.

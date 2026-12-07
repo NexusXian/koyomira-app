@@ -19,6 +19,8 @@ interface OutlineState {
   view: OutlineView
   load(projectId: ID): Promise<void>
   setContent(content: string): void
+  /** Replaces the document from outside the active view, which then reloads. */
+  replaceContent(content: string): void
   flush(): Promise<boolean>
   /** Drops pending edits for a project that is being deleted. */
   discard(projectId: ID): void
@@ -86,6 +88,11 @@ export const useOutline = create<OutlineState>((set, get) => {
         saveTimer = null
         void get().flush()
       }, SAVE_DEBOUNCE_MS)
+    },
+
+    replaceContent: (content) => {
+      get().setContent(content)
+      set((s) => ({ revision: s.revision + 1 }))
     },
 
     flush: async () => {

@@ -7,6 +7,7 @@ import { useTeam } from '../stores/team'
 import { useWorkspace } from '../stores/workspace'
 import { CloudAvatar } from '../components/CloudAvatar'
 import { CloudProfile } from '../components/CloudProfile'
+import { useTutorialOffer } from '../onboarding/useTutorialOffer'
 import { RoleBadge } from '../team/RoleBadge'
 import { TeamAvatar } from '../team/TeamAvatar'
 
@@ -33,6 +34,7 @@ export function AccountPage({
   const [notice, setNotice] = useState<string | null>(null)
   const user = status.user
   const working = busy || status.syncing
+  useTutorialOffer('cloud', Boolean(user))
 
   useEffect(() => {
     void load()
@@ -73,7 +75,7 @@ export function AccountPage({
   const error = storeError ?? status.error
 
   return (
-    <main className="editor account-page">
+    <main className="editor account-page" data-tour="account-page">
       <div className="editor-head">
         <h2>{t('account.title')}</h2>
         <button className="ghost" onClick={onClose}>
@@ -104,7 +106,7 @@ export function AccountPage({
             />
           </section>
 
-          <section className="settings-group">
+          <section className="settings-group" data-tour="account-workspaces">
             <h3>{t('account.workspaces')}</h3>
             <div className="settings-row">
               <span className="settings-text">
@@ -120,7 +122,7 @@ export function AccountPage({
             </div>
           </section>
 
-          <section className="settings-group">
+          <section className="settings-group" data-tour="account-teams">
             <h3>{t('account.teams')}</h3>
             {workspaces.length === 0 && <p className="muted">{t('account.teamsEmpty')}</p>}
             {workspaces.map((team) => (
@@ -145,7 +147,7 @@ export function AccountPage({
             ))}
           </section>
 
-          <section className="settings-group">
+          <section className="settings-group" data-tour="account-sync">
             <h3>{t('account.account')}</h3>
             <div className="settings-row">
               <span className="settings-text">

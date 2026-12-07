@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   SearchCheck,
+  Sparkles,
   Trash2,
   X
 } from 'lucide-react'
@@ -24,6 +25,7 @@ import type {
 } from '../../../shared/types'
 import { FIELD_KIND, TERM_CATEGORIES } from '../../../shared/types'
 import type { MessageKey } from '../../../shared/messages'
+import { askAI, generateTermDescription } from '../ai/assistant'
 import { useT } from '../stores/settings'
 import { KIND_KEY, resultLabel } from '../stores/search'
 import { useNav } from '../stores/nav'
@@ -351,6 +353,19 @@ export function TermsPage({
                       </button>
                       <button
                         type="button"
+                        className="icon-btn"
+                        title={t('term.askAI', { name: term.name })}
+                        aria-label={t('term.askAI', { name: term.name })}
+                        onClick={() => {
+                          // The chat column reads the entry that is focused here.
+                          useTerms.getState().focus(term.id)
+                          askAI()
+                        }}
+                      >
+                        <Sparkles />
+                      </button>
+                      <button
+                        type="button"
                         className="icon-btn danger"
                         title={t('common.delete')}
                         aria-label={t('common.delete')}
@@ -557,6 +572,7 @@ function TermForm({
   const updateTerm = useTerms((s) => s.update)
   const terms = useTerms((s) => s.terms)
   const characters = useWorkspace((s) => s.characters)
+  const projectId = useWorkspace((s) => s.activeProjectId)
   const builtIn = isCategory(initial?.category ?? defaultCategory)
   const [form, setForm] = useState<Omit<TermInput, 'links'>>({
     name: initial?.name ?? '',
@@ -576,6 +592,32 @@ function TermForm({
     }))
   )
   const [saving, setSaving] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [aiError, setAiError] = useState<string | null>(null)
+
+  const generate = async (): Promise<void> => {
+    if (generating || !form.name.trim() || !projectId) return
+    if (form.description.trim() && !window.confirm(t('term.ai.replaceConfirm'))) return
+    const category = form.category === CUSTOM ? customCategory.trim() : form.category
+    setGenerating(true)
+    setAiError(null)
+    try {
+      const description = await generateTermDescription({
+        projectId,
+        termId: initial?.id ?? null,
+        entry: form,
+        links,
+        categoryLabel: isCategory(category) ? t(CATEGORY_KEY[category]) : category,
+        terms
+      })
+      // Text typed while the AI was working is kept.
+      setForm((f) => (f.description === form.description ? { ...f, description } : f))
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setGenerating(false)
+    }
+  }
 
   const submit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault()
@@ -660,13 +702,35 @@ function TermForm({
           />
         </label>
         <label>
-          {t('term.description')}
+          <span className="term-description-head">
+            {t('term.description')}
+            <button
+              type="button"
+              className="ghost"
+              disabled={generating || !form.name.trim()}
+              onClick={() => void generate()}
+            >
+              <Sparkles />
+              {t(
+                generating
+                  ? 'term.ai.generating'
+                  : form.description.trim()
+                    ? 'term.ai.rewrite'
+                    : 'term.ai.write'
+              )}
+            </button>
+          </span>
           <textarea
             value={form.description}
             maxLength={5000}
             rows={3}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
           />
+          {aiError && (
+            <span className="field-error" role="alert">
+              {aiError}
+            </span>
+          )}
         </label>
         <div className="form-field">
           <span>{t('term.links.title')}</span>

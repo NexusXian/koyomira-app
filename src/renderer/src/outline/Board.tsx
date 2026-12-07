@@ -1,11 +1,13 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Sparkles, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { askAI, askTarget } from '../ai/assistant'
 import { useT } from '../stores/settings'
 import {
   countDescendants,
   createChild,
   locate,
   parseOutline,
+  serializeNode,
   serializeOutline,
   type OutlineNode,
   type OutlineTree
@@ -134,6 +136,7 @@ export function Board({ value, projectTitle, onChange }: Props): React.JSX.Eleme
               }}
             />
             <span className="board-count">{column.children.length}</span>
+            <AskButton node={column} />
             <button
               className="icon-btn danger"
               title={t('common.delete')}
@@ -210,6 +213,23 @@ function dropIndex(e: React.DragEvent<HTMLElement>): number {
     return e.clientY < r.top + r.height / 2
   })
   return i < 0 ? cards.length : i
+}
+
+/** Opens the AI chat with the node quoted into the next message. */
+function AskButton({ node }: { node: OutlineNode }): React.JSX.Element {
+  const t = useT()
+  const label = t('outline.askAINode', { name: node.title || '—' })
+  return (
+    <button
+      type="button"
+      className="icon-btn board-ask"
+      title={label}
+      aria-label={label}
+      onClick={() => askAI(askTarget(serializeNode(node)))}
+    >
+      <Sparkles />
+    </button>
+  )
 }
 
 interface TitleProps {
@@ -313,6 +333,7 @@ function Card(props: CardProps): React.JSX.Element {
                 <input type="checkbox" checked={card.checked} onChange={onToggle} />
               )}
               <span className="board-card-title">{card.title || '—'}</span>
+              <AskButton node={card} />
               <button
                 className="icon-btn danger board-card-delete"
                 title={t('common.delete')}

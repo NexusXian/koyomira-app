@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import type {
   Character,
   Chapter,
@@ -5,12 +6,29 @@ import type {
   Outline,
   PlotThread,
   Project,
+  ScriptLine,
   ScriptLineDraft,
   Term,
   Variable
 } from '../../../shared/types'
 
 export type AIConversationType = 'chat' | 'writing' | 'analysis' | 'role'
+
+/** Script lines quoted in a question, so the reply can be written back over them. */
+export interface QuotedLines {
+  chapterId: ID
+  lineIds: ID[]
+}
+
+/** Offers an assistant reply to the document the writer has open, such as the outline. */
+export interface AIApplyAction {
+  title: string
+  /** Shown for a moment once `run` resolves to true. */
+  done?: string
+  icon: LucideIcon
+  /** Resolves to true once the text is in the document. */
+  run(): boolean | Promise<boolean>
+}
 
 export type AIContextType =
   | 'project'
@@ -43,6 +61,8 @@ export interface AIMessage {
   content: string
   createdAt: string
   status: 'complete' | 'streaming' | 'error'
+  /** The script lines quoted in the question this replies to. */
+  quotedLines?: QuotedLines
 }
 
 export interface AIContextReference {
@@ -159,6 +179,8 @@ export interface AIProjectData {
   outline: Outline | null
   activeSceneId: ID | null
   activeLines: ScriptLineDraft[]
+  /** Every line of the project, so selected lines keep their names outside their scene. */
+  allLines: ScriptLine[]
   ready: boolean
 }
 

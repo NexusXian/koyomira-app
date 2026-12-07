@@ -84,7 +84,7 @@ export function CloudSettings(): React.JSX.Element {
   const error = storeError ?? status.error
 
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-tour="settings-cloud">
       <h3>{t('cloud.title')}</h3>
 
       {status.user ? (

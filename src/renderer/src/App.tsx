@@ -53,6 +53,7 @@ import { TimelinePage } from './components/TimelinePage'
 import { LintPage } from './components/LintPage'
 import { BranchBar } from './branches/BranchBar'
 import { BranchManager } from './branches/BranchManager'
+import { AIAssistantPanel } from './ai/components/AIAssistantPanel'
 import { AIWorkspacePage } from './ai/pages/AIWorkspacePage'
 import { FlowPage } from './flow/FlowPage'
 import { OutlinePage } from './outline/OutlinePage'
@@ -68,6 +69,7 @@ import { fitWidths, useLayout, useViewportWidth } from './stores/layout'
 import { useNav, type Page } from './stores/nav'
 import { useOnboarding } from './stores/onboarding'
 import { useOutline } from './stores/outline'
+import { useOverlays } from './stores/overlays'
 import { usePalette } from './stores/palette'
 import { useSearch } from './stores/search'
 import { useSettings, useT } from './stores/settings'
@@ -92,6 +94,15 @@ const NAV: Array<{ page: Page; key: MessageKey; icon: LucideIcon }> = [
   { page: 'stats', key: 'stats.open', icon: ChartColumn }
 ]
 
+/** Pages with no document open; the AI page has its own chat. */
+const NO_ASSISTANT: readonly Page[] = ['ai', 'login', 'settings', 'account', 'team']
+
+/** Feature pages that offer their tutorial the first time they open. */
+const PAGE_TOURS: Partial<Record<Page, 'ai' | 'settings'>> = {
+  ai: 'ai',
+  settings: 'settings'
+}
+
 function App(): React.JSX.Element {
   const t = useT()
   const activeProjectId = useWorkspace((s) => s.activeProjectId)
@@ -99,6 +110,9 @@ function App(): React.JSX.Element {
   const clearError = useWorkspace((s) => s.clearError)
   const storedWidths = useLayout((s) => s.widths)
   const collapsed = useLayout((s) => s.collapsed)
+  const assistantOpen = useLayout((s) => s.assistantOpen)
+  const setAssistantOpen = useLayout((s) => s.setAssistantOpen)
+  const showPanels = useLayout((s) => s.showPanels)
   const focusMode = useLayout((s) => s.focusMode)
   const toggleFocusMode = useLayout((s) => s.toggleFocusMode)
   const toggleCollapsed = useLayout((s) => s.toggleCollapsed)
@@ -110,14 +124,25 @@ function App(): React.JSX.Element {
   const setPage = useNav((s) => s.setPage)
   const inTeam = useTeam((s) => Boolean(s.scope))
   const userId = useCloud((s) => s.status.user?.id ?? null)
-  const [joinOpen, setJoinOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
-  const [branchOpen, setBranchOpen] = useState(false)
+  const exportOpen = useOverlays((s) => s.exportOpen)
+  const branchOpen = useOverlays((s) => s.branchOpen)
+  const joinOpen = useOverlays((s) => s.joinOpen)
+  const setExportOpen = useOverlays((s) => s.setExportOpen)
+  const setBranchOpen = useOverlays((s) => s.setBranchOpen)
+  const setJoinOpen = useOverlays((s) => s.setJoinOpen)
   const [initialized, setInitialized] = useState(false)
   const hasRight = Boolean(activeProjectId) && page === 'script'
   const showLeft = !focusMode && !collapsed.left
-  const showRight = !focusMode && hasRight && !collapsed.right
-  const widths = fitWidths(storedWidths, viewport, { left: showLeft, right: showRight })
+  const canAssistant = Boolean(activeProjectId) && !NO_ASSISTANT.includes(page)
+  const showAssistant = !focusMode && canAssistant && assistantOpen
+  // The AI chat and the script panels share the right-hand slot; the chat has it while open.
+  const showRight = !focusMode && hasRight && !collapsed.right && !showAssistant
+  const widths = fitWidths(
+    { ...storedWidths, right: showAssistant ? storedWidths.assistant : storedWidths.right },
+    viewport,
+    { left: showLeft, right: showRight || showAssistant }
+  )
+  const assistantLabel = t(assistantOpen ? 'ai.assistant.hide' : 'ai.assistant.show')
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -201,6 +226,13 @@ function App(): React.JSX.Element {
       stopFlush()
     }
   }, [])
+
+  // Feature pages offer a short tour the first time they are opened.
+  useEffect(() => {
+    if (!initialized) return
+    const tour = PAGE_TOURS[page]
+    if (tour) useOnboarding.getState().offer(tour)
+  }, [initialized, page])
 
   // Teams belong to the signed-in account; they reload whenever the account changes.
   useEffect(() => {
@@ -309,10 +341,28 @@ function App(): React.JSX.Element {
               </MenuButton>
             )}
             <PresenceBar />
+            {canAssistant && (
+              <button
+                className="icon-btn panel-toggle"
+                onClick={() => {
+                  if (assistantOpen) {
+                    setAssistantOpen(false)
+                  } else {
+                    setAssistantOpen(true)
+                    useOnboarding.getState().offer('assistant')
+                  }
+                }}
+                title={assistantLabel}
+                aria-label={assistantLabel}
+                aria-pressed={assistantOpen}
+              >
+                <Feather />
+              </button>
+            )}
             {hasRight && (
               <button
                 className="icon-btn panel-toggle"
-                onClick={() => toggleCollapsed('right')}
+                onClick={() => (showRight ? toggleCollapsed('right') : showPanels())}
                 title={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
                 aria-label={t(showRight ? 'layout.hideRight' : 'layout.showRight')}
                 aria-pressed={showRight}
@@ -377,6 +427,12 @@ function App(): React.JSX.Element {
             <SnippetPanel />
             <SnapshotPanel />
           </aside>
+        </>
+      )}
+      {showAssistant && (
+        <>
+          <ResizeHandle side="assistant" />
+          <AIAssistantPanel width={widths.right} />
         </>
       )}
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}

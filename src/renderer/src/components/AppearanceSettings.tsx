@@ -156,7 +156,7 @@ export function AppearanceSettings(): React.JSX.Element {
 
   return (
     <>
-      <section className="settings-group">
+      <section className="settings-group" data-tour="settings-appearance">
         <h3>{t('settings.appTheme')}</h3>
         <div className="settings-row">
           <span className="settings-label">

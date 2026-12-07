@@ -117,6 +117,8 @@ export interface OnboardingSettings {
   welcomeVersion: number
   completedTourVersion: number
   dismissedTourVersion: number
+  /** Feature tours already shown; each is offered automatically only once. */
+  seenTours: string[]
 }
 
 /** Bump when the welcome screen or the tour changes enough to show them again. */
@@ -125,7 +127,8 @@ export const CURRENT_TOUR_VERSION = 3
 export const DEFAULT_ONBOARDING: OnboardingSettings = {
   welcomeVersion: 0,
   completedTourVersion: 0,
-  dismissedTourVersion: 0
+  dismissedTourVersion: 0,
+  seenTours: []
 }
 
 export interface BackupSettings {

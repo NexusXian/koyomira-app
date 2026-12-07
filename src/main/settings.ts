@@ -105,7 +105,8 @@ function sanitize(value: unknown, base: AppSettings): AppSettings {
       dismissedTourVersion: version(
         onboarding.dismissedTourVersion,
         base.onboarding.dismissedTourVersion
-      )
+      ),
+      seenTours: seenTours(onboarding.seenTours, base.onboarding.seenTours)
     },
     autoBackup: {
       enabled: typeof backup.enabled === 'boolean' ? backup.enabled : base.autoBackup.enabled,
@@ -175,6 +176,15 @@ function choice<T extends string>(value: unknown, allowed: readonly T[], fallbac
 /** A whole number >= 0; anything else keeps the previous value. */
 function version(value: unknown, fallback: number): number {
   return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : fallback
+}
+
+/** Unique short tour ids, capped; anything else keeps the previous list. */
+function seenTours(value: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(value)) return fallback
+  const ids = value.filter(
+    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 40
+  )
+  return [...new Set(ids)].slice(0, 50)
 }
 
 /** A finite number inside the limits; anything else keeps the previous value. */

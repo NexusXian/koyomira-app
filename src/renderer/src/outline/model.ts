@@ -130,6 +130,16 @@ export function serializeOutline(tree: OutlineTree): string {
   return out.length ? out.join('\n\n') + '\n' : ''
 }
 
+/** Markdown for one node and its descendants, as quoted when asking the AI about it. */
+export function serializeNode(node: OutlineNode): string {
+  if (node.kind === 'item') return writeItem(node, 0, null)
+  const depth = Math.min(MAX_HEADING, Math.max(1, node.depth ?? DEFAULT_HEADING_LEVELS))
+  const out = [`${'#'.repeat(depth)} ${oneLine(node.title)}`]
+  if (node.body) out.push(node.body)
+  writeChildren(node, depth, out)
+  return out.join('\n\n') + '\n'
+}
+
 // List items must come right after the body, before any sub-heading, to stay under this node.
 function writeChildren(node: OutlineNode, depth: number, out: string[]): void {
   const asHeading = (c: OutlineNode): boolean => c.kind === 'heading' && depth < MAX_HEADING

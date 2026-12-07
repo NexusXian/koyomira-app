@@ -57,6 +57,9 @@ const zh = {
   'editor.saving': '保存中…',
   'editor.error': '保存失败',
   'editor.saveNow': '立即保存',
+  'editor.askAI': '问 AI',
+  'editor.askAIHint': '打开 AI 对话；也可以把台词直接拖进对话栏',
+  'editor.askAILines': '就 {n} 行台词问 AI',
   'line.dialogue': '台词',
   'line.stage': '演出',
   'line.choice': '选项',
@@ -66,7 +69,7 @@ const zh = {
   'line.insertDialogue': '在下方插入台词',
   'line.insertStage': '在下方插入演出',
   'line.delete': '删除此行',
-  'line.dragHint': '拖动排序（聚焦后可用 ↑ ↓ 移动）',
+  'line.dragHint': '拖动排序，或拖进 AI 对话栏（聚焦后可用 ↑ ↓ 移动）',
   'line.stagePlaceholder': '演出说明，如：场景：老街·黄昏',
   'line.dialoguePlaceholder': '台词',
   'line.monologuePlaceholder': '内心独白',
@@ -214,6 +217,9 @@ const zh = {
   'outline.board.editHint': '双击编辑',
   'outline.board.bodyPlaceholder': '详细内容（支持 Markdown）',
   'outline.board.confirmDelete': '删除「{name}」及其下 {n} 项内容？',
+  'outline.askAI': '问 AI',
+  'outline.askAISelection': '就选中内容问 AI',
+  'outline.askAINode': '就「{name}」问 AI',
 
   'close.unsaved': '有修改未能保存。',
   'close.keepEditing': '继续编辑',
@@ -543,6 +549,14 @@ const zh = {
   'term.links.add': '添加关联',
   'term.links.pick': '选择术语或角色…',
   'term.links.notePlaceholder': '关联说明（可选）',
+  'term.askAI': '就「{name}」问 AI',
+  'term.ai.write': 'AI 写说明',
+  'term.ai.rewrite': 'AI 重写',
+  'term.ai.generating': 'AI 正在生成…',
+  'term.ai.replaceConfirm': '用 AI 生成的内容替换现有说明？',
+  'term.ai.empty': '（暂无）',
+  'term.ai.prompt':
+    '请为视觉小说的设定集撰写下面这个词条的说明（分类：{category}）。参考已有的大纲和设定，用 2 到 4 句话说明它是什么、在故事中起什么作用；已有说明时在它的基础上改写。不要与已有设定矛盾，不要编造具体剧情。只返回说明正文，不要标题和额外说明。',
 
   'thread.title': '伏笔',
   'thread.progressTitle': '回收进度 {n}%',
@@ -771,7 +785,7 @@ const zh = {
     '为当前场景保存快照，随时可以回滚到之前的版本；选择两个快照还能对比差异。',
   'tour.nav.title': '功能导航',
   'tour.nav.description':
-    '流程图、场景板、检查、术语、伏笔、时间线和统计都在这里。点击切换，再点一次返回剧本。',
+    'AI 工作台、流程图、场景板、检查、术语、伏笔、时间线和统计都在这里。点击切换，再点一次返回剧本。',
   'tour.flow.title': '剧情流程',
   'tour.flow.description': '把场景之间的跳转和选项连成流程图，检查分支、路线和结局是否完整。',
   'tour.board.title': '场景板',
@@ -803,6 +817,81 @@ const zh = {
   'tour.palette.title': '命令面板',
   'tour.palette.description':
     '按 ⌘/Ctrl + K 打开命令面板，快速跳到任意场景或页面，也可以新建场景、打开设置等。',
+  'tour.assistant': 'AI 助手',
+  'tour.ai': 'AI 工作台',
+  'tour.branch': '分支写作',
+  'tour.export': '导出剧本',
+  'tour.settings': '设置导览',
+  'tour.cloud': '账号与云同步',
+  'tour.team': '团队协作',
+  'tour.assistant.panel.title': 'AI 助手',
+  'tour.assistant.panel.description':
+    '写作时点工具栏的羽毛按钮打开右侧助手，它就当前场景回答问题、润色台词或续写剧情。',
+  'tour.assistant.reading.title': '自动带上上下文',
+  'tour.assistant.reading.description':
+    '助手会自动读取当前场景；也可以把剧本行拖进输入框，让回答基于你选中的文字。',
+  'tour.assistant.input.title': '提问与插入',
+  'tour.assistant.input.description':
+    '输入问题后按 Enter 发送。回复可以直接插入剧本、替换选中行，或保存到片段库。',
+  'tour.ai.nav.title': 'AI 工作台',
+  'tour.ai.nav.description': '聊天、写作工具、分析、角色视角和历史记录都在这里切换。',
+  'tour.ai.topbar.title': '对话与返回',
+  'tour.ai.topbar.description': '在这里新建对话，或随时返回剧本；对话会按工程保存。',
+  'tour.ai.context.title': '关联资料',
+  'tour.ai.context.description':
+    '在这里勾选角色、场景、大纲和设定，让 AI 的回答基于项目里已有的内容。',
+  'tour.ai.chat.title': '开始提问',
+  'tour.ai.chat.description':
+    '输入问题后按 Enter 发送，也可以先点一个快捷提示。引用剧本行后可以直接替换原文。',
+  'tour.branch.head.title': '分支写作',
+  'tour.branch.head.description':
+    '从当前进度创建分支，在不影响主线的情况下改写剧情；分支可以随时退出或合并。',
+  'tour.branch.list.title': '进入分支',
+  'tour.branch.list.description':
+    '进入分支后，改动只保存在这条分支里。剧本上方会提示当前分支和与主线的差异。',
+  'tour.branch.actions.title': '对比与合并',
+  'tour.branch.actions.description': '用「对比」查看分支改了什么，确认后点「合并」把改动带回主线。',
+  'tour.export.formats.title': '导出剧本',
+  'tour.export.formats.description': '选择导出格式：TXT、Markdown、HTML、JSON、PDF 或 DOCX。',
+  'tour.export.scope.title': '选择章节',
+  'tour.export.scope.description': '默认导出全部章节；取消勾选不需要的章或场景，只导出选中的部分。',
+  'tour.export.options.title': '内容选项',
+  'tour.export.options.description':
+    '决定文件里是否包含章节名、场景名、角色名、旁白标记、选项和场景摘要。',
+  'tour.export.actions.title': '保存文件',
+  'tour.export.actions.description':
+    '确认后选择保存位置。工程文件也可以用工具栏的「导出工程」单独备份。',
+  'tour.settings.page.title': '设置',
+  'tour.settings.page.description': '外观、语言、AI、云同步、备份、快捷键和更新都集中在这里。',
+  'tour.settings.appearance.title': '外观',
+  'tour.settings.appearance.description':
+    '切换主题、配色、编辑纸面、字体、行距、密度和界面缩放，也可以调整专注模式宽度。',
+  'tour.settings.ai.title': 'AI 服务',
+  'tour.settings.ai.description':
+    '添加自己的 AI 提供商和模型，选择默认模型并测试连接；API Key 只保存在本机。',
+  'tour.settings.cloud.title': '云同步',
+  'tour.settings.cloud.description': '登录后同步工程和设置，在多台设备之间继续写作。',
+  'tour.settings.backup.title': '备份',
+  'tour.settings.backup.description':
+    '设置自动备份的间隔和保留数量，也可以随时手动备份或恢复历史版本。',
+  'tour.settings.shortcuts.title': '快捷键',
+  'tour.settings.shortcuts.description': '查看并自定义保存、查找、撤销、插入台词等操作的快捷键。',
+  'tour.settings.update.title': '更新',
+  'tour.settings.update.description': '选择稳定版或测试版通道，检查并安装新版本。',
+  'tour.cloud.page.title': '账号',
+  'tour.cloud.page.description': '登录后可以同步工程、加入团队，并在不同设备继续写作。',
+  'tour.cloud.workspaces.title': '个人空间',
+  'tour.cloud.workspaces.description': '个人空间里的工程只属于你；点「进入」回到个人工程列表。',
+  'tour.cloud.teams.title': '团队空间',
+  'tour.cloud.teams.description':
+    '加入的团队会显示在这里。点一个团队即可进入它的工程、成员和邀请页面。',
+  'tour.cloud.sync.title': '云同步',
+  'tour.cloud.sync.description':
+    '点「同步」把本地改动上传到云端，并拉取其他设备的改动；冲突会在这里提示。',
+  'tour.team.head.title': '团队',
+  'tour.team.head.description': '团队页显示成员、工程和同步状态；右上角的按钮可以手动同步。',
+  'tour.team.tabs.title': '团队页面',
+  'tour.team.tabs.description': '在工程、成员、邀请和设置之间切换。管理员可以邀请成员并分配角色。',
   'tab.list': '打开的场景',
   'tab.close': '关闭标签页',
   'tab.reopen': '恢复关闭的标签页',
@@ -919,10 +1008,12 @@ const zh = {
   'snippet.insert': '插入片段',
   'snippet.edit': '编辑片段',
   'snippet.confirmDelete': '删除片段「{name}」？',
-  'snippet.pickLines': '选择要存为片段的行',
+  'snippet.pickLines': '选择台词行',
   'snippet.pickLine': '选择此行',
   'snippet.selectedLines': '已选 {n} 行',
   'snippet.saveSelected': '保存选中片段',
+  'snippet.selectAll': '全选',
+  'snippet.unselectAll': '取消全选',
   'continuity.title': '连续性报告',
   'continuity.scenesWithoutTime': '还有 {n} 个场景没有填写故事时间',
   'continuity.range': '{first} → {last}',
@@ -981,6 +1072,7 @@ const zh = {
   'ai.chat.contextCount': '上下文 {n}',
   'ai.chat.removeContext': '取消关联「{name}」',
   'ai.chat.hint': 'Enter 发送 · Shift + Enter 换行',
+  'ai.chat.reasoning': '思考强度',
   'ai.chat.copy': '复制',
   'ai.chat.copied': '已复制',
   'ai.chat.regenerate': '重新生成',
@@ -1316,9 +1408,87 @@ const zh = {
   'ai.preview.replaceConfirm':
     '用生成内容替换「{scene}」中选中的 {n} 行台词？未选中的台词会保留，操作可以撤销。',
   'ai.preview.replaceDone': '已替换所选台词',
+  'ai.preview.replaceScene': '替换当前场景',
+  'ai.preview.replaceSceneConfirm':
+    '用生成内容替换当前场景「{scene}」的全部 {n} 行？这会修改正式剧本，操作可以撤销。',
+  'ai.preview.replaceSceneDone': '已替换当前场景',
   'ai.preview.insertUnavailable': '请先在编辑器中打开一个场景',
   'ai.preview.noOriginal': '没有可对比的原文',
   'ai.preview.draftTitle': '{name} · 候选 {n}',
+
+  'ai.assistant.show': '打开 AI 对话侧栏',
+  'ai.assistant.hide': '收起 AI 对话侧栏',
+  'ai.assistant.title': 'AI 对话',
+  'ai.assistant.reading': '已读取',
+  'ai.assistant.askPlaceholder': '针对「{name}」提问…',
+  'ai.assistant.placeholder': '问点什么…',
+  'ai.assistant.linesLabel': '{n} 行台词',
+  'ai.assistant.quick.script.continue.label': '续写这场戏',
+  'ai.assistant.quick.script.continue.prompt':
+    '请顺着当前场景的最后一句续写，保持人物语气一致。只返回续写的剧本，格式为「角色名：台词」。',
+  'ai.assistant.quick.script.polish.label': '润色对白',
+  'ai.assistant.quick.script.polish.prompt':
+    '请润色当前场景的对白，让它更自然、更符合角色性格。只返回修改后的剧本，格式为「角色名：台词」。',
+  'ai.assistant.quick.script.review.label': '检查这场戏',
+  'ai.assistant.quick.script.review.prompt':
+    '当前场景有没有节奏、逻辑或人物前后不一致的问题？逐条指出并给出修改建议。',
+  'ai.assistant.attachLines.polish.label': '润色这几句',
+  'ai.assistant.attachLines.polish.prompt':
+    '请润色下面这几句台词，保持意思和人物语气。只返回改写后的剧本，格式仍为「角色名：台词」。',
+  'ai.assistant.attachLines.rewrite.label': '改写得更自然',
+  'ai.assistant.attachLines.rewrite.prompt':
+    '请把下面这几句台词改写得更自然、更有张力。只返回改写后的剧本，格式仍为「角色名：台词」。',
+  'ai.assistant.attachLines.review.label': '找出问题',
+  'ai.assistant.attachLines.review.prompt':
+    '下面这几句台词在语气、逻辑或人物设定上有什么问题？逐条指出并给出修改建议。',
+  'ai.assistant.dropHint': '可以把台词拖进来',
+  'ai.assistant.dropLines': '松开，把这行台词加入对话',
+  'ai.assistant.dropText': '松开，把选中的文字加入对话',
+  'ai.assistant.removeAttachment': '移除「{name}」',
+  'ai.assistant.quoteTitle': '引用的内容',
+  'ai.assistant.viewQuote': '查看引用的内容',
+  'ai.assistant.appendOutline': '追加到大纲',
+  'ai.assistant.appendOutlineDone': '已追加到大纲',
+  'ai.assistant.appendOutlineConfirm': '把这条回复追加到大纲末尾？',
+  'ai.assistant.setTerm': '设为术语说明',
+  'ai.assistant.setTermDone': '已写入术语说明',
+  'ai.assistant.setTermConfirm': '用这条回复替换「{name}」的说明？',
+  'ai.assistant.writeFailed': '大纲读取失败，没有写入。请打开大纲页面检查后重试。',
+  'ai.assistant.welcome.outline.title': '和大纲一起推敲',
+  'ai.assistant.welcome.outline.body':
+    'AI 已读取当前大纲。可以让它扩写情节、检查结构问题，再把满意的回复追加到大纲。',
+  'ai.assistant.welcome.terms.title': '完善设定',
+  'ai.assistant.welcome.terms.body':
+    '在列表中选中一个术语后，AI 会读取它。可以让它补充设定、查找冲突，再把回复写入术语说明。',
+  'ai.assistant.welcome.script.title': '关于当前场景提问',
+  'ai.assistant.welcome.script.body':
+    'AI 已读取当前场景的剧本，可以续写、润色或检查问题。想针对某几句提问，把台词拖进这个对话栏，或点标题栏的「选择台词行」勾选后点「问 AI」；回复可以替换回所选台词，或插入场景。',
+  'ai.assistant.welcome.general.body': '可以询问剧情、角色和设定，也可以关联项目资料后继续提问。',
+  'ai.assistant.quick.outline.structure.label': '检查大纲结构',
+  'ai.assistant.quick.outline.structure.prompt':
+    '请检查当前大纲的结构：哪些部分节奏拖沓、哪些转折缺少铺垫？请指出具体位置并给出修改建议。',
+  'ai.assistant.quick.outline.expand.label': '扩写一段情节',
+  'ai.assistant.quick.outline.expand.prompt':
+    '请在保持已有设定的前提下，为下面这段情节补充细节和转折，用 Markdown 列表输出：\n\n',
+  'ai.assistant.quick.outline.holes.label': '找出逻辑漏洞',
+  'ai.assistant.quick.outline.holes.prompt':
+    '当前大纲里有哪些因果说不通、或人物动机不足的地方？请逐条列出，并说明怎么补。',
+  'ai.assistant.quick.terms.expand.label': '补充这条设定',
+  'ai.assistant.quick.terms.expand.prompt':
+    '请为当前选中的术语补充设定细节：它在故事中的作用、与其他设定的关联、可以埋下的伏笔。',
+  'ai.assistant.quick.terms.conflict.label': '检查设定冲突',
+  'ai.assistant.quick.terms.conflict.prompt':
+    '当前选中的术语与大纲或已有设定有没有矛盾或含糊之处？请逐条指出并给出修改建议。',
+  'ai.assistant.quick.terms.propose.label': '提出新的设定',
+  'ai.assistant.quick.terms.propose.prompt':
+    '基于当前大纲和已有术语，提出 3 条还缺少的世界观设定，每条给出名称和一两句说明。',
+  'ai.assistant.attach.expand.label': '扩写这一部分',
+  'ai.assistant.attach.expand.prompt': '请在保持已有设定的前提下扩写下面这部分，输出 Markdown：',
+  'ai.assistant.attach.review.label': '找出问题和矛盾',
+  'ai.assistant.attach.review.prompt':
+    '下面这部分有哪些逻辑问题，或与大纲其他部分矛盾的地方？请逐条指出并给出修改建议。',
+  'ai.assistant.attach.ideas.label': '给出 3 个方向',
+  'ai.assistant.attach.ideas.prompt': '请为下面这部分提供 3 个不同的发展方向，每个用两三句话说明。',
 
   'team.switcher': '切换工作区',
   'team.personal': '个人空间',
@@ -1558,6 +1728,9 @@ const en: Messages = {
   'editor.saving': 'Saving…',
   'editor.error': 'Save failed',
   'editor.saveNow': 'Save now',
+  'editor.askAI': 'Ask AI',
+  'editor.askAIHint': 'Open the AI chat; lines can also be dragged into it',
+  'editor.askAILines': 'Ask AI about {n} line(s)',
   'line.dialogue': 'Line',
   'line.stage': 'Stage',
   'line.choice': 'Choice',
@@ -1567,7 +1740,7 @@ const en: Messages = {
   'line.insertDialogue': 'Insert dialogue below',
   'line.insertStage': 'Insert stage direction below',
   'line.delete': 'Delete line',
-  'line.dragHint': 'Drag to reorder (or focus and press ↑ ↓)',
+  'line.dragHint': 'Drag to reorder, or drop into the AI chat (or focus and press ↑ ↓)',
   'line.stagePlaceholder': 'Stage direction, e.g. Scene: old street, dusk',
   'line.dialoguePlaceholder': 'Dialogue',
   'line.monologuePlaceholder': 'Inner monologue',
@@ -1719,6 +1892,9 @@ const en: Messages = {
   'outline.board.editHint': 'Double-click to edit',
   'outline.board.bodyPlaceholder': 'Details (Markdown supported)',
   'outline.board.confirmDelete': 'Delete "{name}" and the {n} items under it?',
+  'outline.askAI': 'Ask AI',
+  'outline.askAISelection': 'Ask AI about the selection',
+  'outline.askAINode': 'Ask AI about "{name}"',
 
   'close.unsaved': 'Some changes could not be saved.',
   'close.keepEditing': 'Keep editing',
@@ -2053,6 +2229,14 @@ const en: Messages = {
   'term.links.add': 'Add link',
   'term.links.pick': 'Choose a term or character…',
   'term.links.notePlaceholder': 'How they relate (optional)',
+  'term.askAI': 'Ask AI about "{name}"',
+  'term.ai.write': 'Write with AI',
+  'term.ai.rewrite': 'Rewrite with AI',
+  'term.ai.generating': 'AI is writing…',
+  'term.ai.replaceConfirm': 'Replace the current description with AI text?',
+  'term.ai.empty': '(none)',
+  'term.ai.prompt':
+    'Write the description for the glossary entry below (category: {category}) in a visual novel’s setting bible. Draw on the existing outline and entries, and explain in 2 to 4 sentences what it is and what role it plays in the story; when a description exists, rewrite it. Do not contradict existing material or invent specific plot events. Return only the description text, without a title or extra remarks.',
 
   'thread.title': 'Plot threads',
   'thread.progressTitle': '{n}% resolved',
@@ -2297,7 +2481,7 @@ const en: Messages = {
     'Save a snapshot of the current scene and restore an earlier version at any time. Select two snapshots to compare them.',
   'tour.nav.title': 'Workspace tools',
   'tour.nav.description':
-    'Flow, board, checks, glossary, threads, timeline and stats live here. Click one to switch, and click again to return to the script.',
+    'The AI workspace, flow, board, checks, glossary, threads, timeline and stats live here. Click one to switch, and click again to return to the script.',
   'tour.flow.title': 'Story flow',
   'tour.flow.description':
     'See how scenes connect through jumps and choices, and check that routes and endings are complete.',
@@ -2337,6 +2521,93 @@ const en: Messages = {
   'tour.palette.title': 'Command palette',
   'tour.palette.description':
     'Press ⌘/Ctrl + K to jump to any scene or page, create a scene, open settings and more.',
+  'tour.assistant': 'AI assistant',
+  'tour.ai': 'AI workspace',
+  'tour.branch': 'Branch writing',
+  'tour.export': 'Export script',
+  'tour.settings': 'Settings tour',
+  'tour.cloud': 'Account and cloud sync',
+  'tour.team': 'Team collaboration',
+  'tour.assistant.panel.title': 'AI assistant',
+  'tour.assistant.panel.description':
+    'Open the assistant with the feather button while writing. It answers about the current scene, polishes lines or continues the story.',
+  'tour.assistant.reading.title': 'Context comes along',
+  'tour.assistant.reading.description':
+    'The assistant reads the current scene automatically. Drag script lines into the input to base its answer on the text you picked.',
+  'tour.assistant.input.title': 'Ask and insert',
+  'tour.assistant.input.description':
+    'Press Enter to send. Replies can be inserted into the script, replace selected lines or be saved as snippets.',
+  'tour.ai.nav.title': 'AI workspace',
+  'tour.ai.nav.description':
+    'Switch between chat, writing tools, analysis, character views and history here.',
+  'tour.ai.topbar.title': 'Conversations and back',
+  'tour.ai.topbar.description':
+    'Start a new conversation here or return to the script at any time. Conversations are saved per project.',
+  'tour.ai.context.title': 'Project context',
+  'tour.ai.context.description':
+    'Pick characters, scenes, the outline and lore here so answers build on what the project already contains.',
+  'tour.ai.chat.title': 'Start asking',
+  'tour.ai.chat.description':
+    'Press Enter to send, or start from a quick prompt. Quoted script lines can be replaced directly by a reply.',
+  'tour.branch.head.title': 'Branch writing',
+  'tour.branch.head.description':
+    'Create a branch from the current progress and rewrite the story without touching the main line. Branches can be left or merged at any time.',
+  'tour.branch.list.title': 'Enter a branch',
+  'tour.branch.list.description':
+    'Inside a branch, changes stay in that branch. The bar above the script shows the branch and its differences from the main line.',
+  'tour.branch.actions.title': 'Compare and merge',
+  'tour.branch.actions.description':
+    'Use Compare to review what a branch changed, then Merge to bring it back to the main line.',
+  'tour.export.formats.title': 'Export the script',
+  'tour.export.formats.description': 'Choose a format: TXT, Markdown, HTML, JSON, PDF or DOCX.',
+  'tour.export.scope.title': 'Choose chapters',
+  'tour.export.scope.description':
+    'Everything is exported by default. Uncheck chapters or scenes to export only the selected part.',
+  'tour.export.options.title': 'Content options',
+  'tour.export.options.description':
+    'Decide whether the file includes chapter and scene titles, character names, narration markers, choices and scene summaries.',
+  'tour.export.actions.title': 'Save the file',
+  'tour.export.actions.description':
+    'Confirm and choose where to save. The project file can also be backed up separately with Export project in the toolbar.',
+  'tour.settings.page.title': 'Settings',
+  'tour.settings.page.description':
+    'Appearance, language, AI, cloud sync, backups, shortcuts and updates are all collected here.',
+  'tour.settings.appearance.title': 'Appearance',
+  'tour.settings.appearance.description':
+    'Change the theme, palette, editor paper, font, line height, density and UI scale, and set the focus mode width.',
+  'tour.settings.ai.title': 'AI providers',
+  'tour.settings.ai.description':
+    'Add your own AI providers and models, pick a default model and test connections. API keys stay on this device.',
+  'tour.settings.cloud.title': 'Cloud sync',
+  'tour.settings.cloud.description':
+    'Sign in to sync projects and settings and continue writing on other devices.',
+  'tour.settings.backup.title': 'Backups',
+  'tour.settings.backup.description':
+    'Set the automatic backup interval and retention, or create and restore backups manually at any time.',
+  'tour.settings.shortcuts.title': 'Keyboard shortcuts',
+  'tour.settings.shortcuts.description':
+    'View and customize shortcuts for saving, finding, undo and inserting dialogue.',
+  'tour.settings.update.title': 'Updates',
+  'tour.settings.update.description':
+    'Pick the stable or beta channel, then check for and install new versions.',
+  'tour.cloud.page.title': 'Account',
+  'tour.cloud.page.description':
+    'Sign in to sync projects, join teams and continue writing on other devices.',
+  'tour.cloud.workspaces.title': 'Personal space',
+  'tour.cloud.workspaces.description':
+    'Projects in your personal space belong only to you. Enter returns to your personal project list.',
+  'tour.cloud.teams.title': 'Team spaces',
+  'tour.cloud.teams.description':
+    'Your teams are listed here. Open one to see its projects, members and invitations.',
+  'tour.cloud.sync.title': 'Cloud sync',
+  'tour.cloud.sync.description':
+    'Sync uploads local changes and pulls changes from other devices; conflicts are reported here.',
+  'tour.team.head.title': 'Team',
+  'tour.team.head.description':
+    'The team page shows members, projects and sync status. The button on the right syncs manually.',
+  'tour.team.tabs.title': 'Team pages',
+  'tour.team.tabs.description':
+    'Switch between projects, members, invitations and settings. Managers can invite members and assign roles.',
   'tab.list': 'Open scenes',
   'tab.close': 'Close tab',
   'tab.reopen': 'Reopen closed tab',
@@ -2456,10 +2727,12 @@ const en: Messages = {
   'snippet.insert': 'Insert snippet',
   'snippet.edit': 'Edit snippet',
   'snippet.confirmDelete': 'Delete snippet "{name}"?',
-  'snippet.pickLines': 'Pick lines to save as a snippet',
+  'snippet.pickLines': 'Select lines',
   'snippet.pickLine': 'Pick this line',
   'snippet.selectedLines': '{n} lines selected',
   'snippet.saveSelected': 'Save selected snippet',
+  'snippet.selectAll': 'Select all',
+  'snippet.unselectAll': 'Deselect all',
   'continuity.title': 'Continuity report',
   'continuity.scenesWithoutTime': '{n} scenes have no story time',
   'continuity.range': '{first} → {last}',
@@ -2519,6 +2792,7 @@ const en: Messages = {
   'ai.chat.contextCount': 'Context {n}',
   'ai.chat.removeContext': 'Detach “{name}”',
   'ai.chat.hint': 'Enter to send · Shift + Enter for a new line',
+  'ai.chat.reasoning': 'Thinking',
   'ai.chat.copy': 'Copy',
   'ai.chat.copied': 'Copied',
   'ai.chat.regenerate': 'Regenerate',
@@ -2866,9 +3140,91 @@ const en: Messages = {
   'ai.preview.replaceConfirm':
     'Replace the {n} selected line(s) in “{scene}” with the generated text? Lines that are not selected stay unchanged; you can undo this.',
   'ai.preview.replaceDone': 'Selected lines replaced',
+  'ai.preview.replaceScene': 'Replace current scene',
+  'ai.preview.replaceSceneConfirm':
+    'Replace all {n} line(s) in “{scene}” with the generated text? This edits the script; you can undo it.',
+  'ai.preview.replaceSceneDone': 'Current scene replaced',
   'ai.preview.insertUnavailable': 'Open a scene in the editor first',
   'ai.preview.noOriginal': 'No original text to compare',
   'ai.preview.draftTitle': '{name} · candidate {n}',
+
+  'ai.assistant.show': 'Open AI chat',
+  'ai.assistant.hide': 'Close AI chat',
+  'ai.assistant.title': 'AI chat',
+  'ai.assistant.reading': 'Reading',
+  'ai.assistant.askPlaceholder': 'Ask about "{name}"…',
+  'ai.assistant.placeholder': 'Ask anything…',
+  'ai.assistant.linesLabel': '{n} line(s)',
+  'ai.assistant.quick.script.continue.label': 'Continue this scene',
+  'ai.assistant.quick.script.continue.prompt':
+    'Continue the current scene from its last line, keeping the characters’ voices consistent. Return only the new script, one "Speaker: line" per line.',
+  'ai.assistant.quick.script.polish.label': 'Polish the dialogue',
+  'ai.assistant.quick.script.polish.prompt':
+    'Polish the dialogue of the current scene so it sounds natural and fits each character. Return only the revised script, one "Speaker: line" per line.',
+  'ai.assistant.quick.script.review.label': 'Review this scene',
+  'ai.assistant.quick.script.review.prompt':
+    'Does the current scene have problems with pacing, logic, or characters acting inconsistently? List each one with a suggested fix.',
+  'ai.assistant.attachLines.polish.label': 'Polish these lines',
+  'ai.assistant.attachLines.polish.prompt':
+    'Polish the script lines below, keeping their meaning and each speaker’s voice. Return only the revised script in the same "Speaker: line" form.',
+  'ai.assistant.attachLines.rewrite.label': 'Make them more natural',
+  'ai.assistant.attachLines.rewrite.prompt':
+    'Rewrite the script lines below to sound more natural and carry more tension. Return only the revised script in the same "Speaker: line" form.',
+  'ai.assistant.attachLines.review.label': 'Find problems',
+  'ai.assistant.attachLines.review.prompt':
+    'What is wrong with the script lines below in tone, logic or character setting? List each problem with a suggested fix.',
+  'ai.assistant.dropHint': 'Drag lines here',
+  'ai.assistant.dropLines': 'Drop to add this line to the chat',
+  'ai.assistant.dropText': 'Drop to add the selected text to the chat',
+  'ai.assistant.removeAttachment': 'Remove "{name}"',
+  'ai.assistant.quoteTitle': 'Quoted content',
+  'ai.assistant.viewQuote': 'View quoted content',
+  'ai.assistant.appendOutline': 'Append to outline',
+  'ai.assistant.appendOutlineDone': 'Appended to outline',
+  'ai.assistant.appendOutlineConfirm': 'Append this reply to the end of the outline?',
+  'ai.assistant.setTerm': 'Set as term description',
+  'ai.assistant.setTermDone': 'Term description updated',
+  'ai.assistant.setTermConfirm': 'Replace the description of "{name}" with this reply?',
+  'ai.assistant.writeFailed':
+    'The outline could not be read, so nothing was written. Open the outline page and try again.',
+  'ai.assistant.welcome.outline.title': 'Think through the outline',
+  'ai.assistant.welcome.outline.body':
+    'The AI has read the current outline. Ask it to expand a plot point or review the structure, then append the reply you like to the outline.',
+  'ai.assistant.welcome.terms.title': 'Flesh out the world',
+  'ai.assistant.welcome.terms.body':
+    'Select an entry in the list and the AI reads it. Ask it to add detail or find conflicts, then write the reply into the term description.',
+  'ai.assistant.welcome.script.title': 'Ask about this scene',
+  'ai.assistant.welcome.script.body':
+    'The AI has read the script of the current scene: it can continue, polish or review it. To ask about particular lines, drag them into this column, or pick them with "Select lines" in the header and choose "Ask AI"; a reply can replace the picked lines or be appended to the scene.',
+  'ai.assistant.welcome.general.body':
+    'Ask about the plot, characters or setting, or attach project material first.',
+  'ai.assistant.quick.outline.structure.label': 'Review the structure',
+  'ai.assistant.quick.outline.structure.prompt':
+    'Review the structure of the current outline: which parts drag, and which turns lack setup? Point to specific places and suggest changes.',
+  'ai.assistant.quick.outline.expand.label': 'Expand a plot point',
+  'ai.assistant.quick.outline.expand.prompt':
+    'Expand the following plot point with detail and a turn, keeping every existing story fact. Answer as a Markdown list:\n\n',
+  'ai.assistant.quick.outline.holes.label': 'Find plot holes',
+  'ai.assistant.quick.outline.holes.prompt':
+    'Where does the current outline break causality or lack character motivation? List each case and how to fix it.',
+  'ai.assistant.quick.terms.expand.label': 'Add detail to this entry',
+  'ai.assistant.quick.terms.expand.prompt':
+    'Add detail to the selected term: its role in the story, how it relates to other entries, and foreshadowing it could set up.',
+  'ai.assistant.quick.terms.conflict.label': 'Check for conflicts',
+  'ai.assistant.quick.terms.conflict.prompt':
+    'Does the selected term contradict or blur the outline or other entries? List each case with a suggested fix.',
+  'ai.assistant.quick.terms.propose.label': 'Propose new entries',
+  'ai.assistant.quick.terms.propose.prompt':
+    'Based on the current outline and existing terms, propose 3 world-setting entries that are still missing, each with a name and a one- or two-sentence description.',
+  'ai.assistant.attach.expand.label': 'Expand this part',
+  'ai.assistant.attach.expand.prompt':
+    'Expand the following part, keeping every existing story fact. Answer in Markdown:',
+  'ai.assistant.attach.review.label': 'Find problems and conflicts',
+  'ai.assistant.attach.review.prompt':
+    'What is illogical in the following part, or where does it contradict the rest of the outline? List each case with a suggested fix.',
+  'ai.assistant.attach.ideas.label': 'Suggest 3 directions',
+  'ai.assistant.attach.ideas.prompt':
+    'Offer 3 different directions for the following part, each explained in two or three sentences.',
 
   'team.switcher': 'Switch workspace',
   'team.personal': 'Personal space',
@@ -3114,6 +3470,9 @@ const ja: Messages = {
   'editor.saving': '保存中…',
   'editor.error': '保存に失敗しました',
   'editor.saveNow': '今すぐ保存',
+  'editor.askAI': 'AI に聞く',
+  'editor.askAIHint': 'AI チャットを開く。台詞をドラッグして追加することもできます',
+  'editor.askAILines': '{n} 行の台詞を AI に聞く',
   'line.dialogue': '台詞',
   'line.stage': '演出',
   'line.choice': '選択肢',
@@ -3123,7 +3482,7 @@ const ja: Messages = {
   'line.insertDialogue': '下に台詞を挿入',
   'line.insertStage': '下に演出を挿入',
   'line.delete': 'この行を削除',
-  'line.dragHint': 'ドラッグで並べ替え（フォーカス中は ↑ ↓ で移動）',
+  'line.dragHint': 'ドラッグで並べ替え、または AI チャットにドロップ（フォーカス中は ↑ ↓ で移動）',
   'line.stagePlaceholder': '演出の説明（例：場面：桜並木・午後）',
   'line.dialoguePlaceholder': '台詞',
   'line.monologuePlaceholder': '心の声',
@@ -3273,6 +3632,9 @@ const ja: Messages = {
   'outline.board.editHint': 'ダブルクリックで編集',
   'outline.board.bodyPlaceholder': '詳細（Markdown 対応）',
   'outline.board.confirmDelete': '「{name}」とその下の {n} 項目を削除しますか？',
+  'outline.askAI': 'AI に聞く',
+  'outline.askAISelection': '選択範囲を AI に聞く',
+  'outline.askAINode': '「{name}」を AI に聞く',
 
   'close.unsaved': '保存できなかった変更があります。',
   'close.keepEditing': '編集を続ける',
@@ -3606,6 +3968,14 @@ const ja: Messages = {
   'term.links.add': '関連を追加',
   'term.links.pick': '用語またはキャラクターを選択…',
   'term.links.notePlaceholder': '関係の説明（任意）',
+  'term.askAI': '「{name}」を AI に聞く',
+  'term.ai.write': 'AI で説明を書く',
+  'term.ai.rewrite': 'AI で書き直す',
+  'term.ai.generating': 'AI が作成中…',
+  'term.ai.replaceConfirm': '現在の説明を AI の文章で置き換えますか？',
+  'term.ai.empty': '（なし）',
+  'term.ai.prompt':
+    'ビジュアルノベルの設定集に載せる、以下の用語の説明（分類：{category}）を書いてください。既存のアウトラインと設定を参考に、それが何か、物語でどんな役割を果たすかを 2〜4 文で説明してください。説明がある場合はそれを踏まえて書き直してください。既存の設定と矛盾させず、具体的な展開を勝手に作らないでください。説明本文のみを返し、見出しや余計なコメントは付けないでください。',
 
   'thread.title': '伏線',
   'thread.progressTitle': '回収率 {n}%',
@@ -3849,7 +4219,7 @@ const ja: Messages = {
     '現在のシーンのスナップショットを保存し、いつでも以前の版へ復元できます。2つのスナップショットを選ぶと差分も比較できます。',
   'tour.nav.title': 'ワークスペースの機能',
   'tour.nav.description':
-    'フロー、シーンボード、チェック、用語集、伏線、タイムライン、統計はここにまとまっています。クリックで切り替え、もう一度クリックで台本に戻ります。',
+    'AI ワークスペース、フロー、シーンボード、チェック、用語集、伏線、タイムライン、統計がここにあります。クリックで切り替え、もう一度クリックで台本に戻ります。',
   'tour.flow.title': 'ストーリーフロー',
   'tour.flow.description':
     'シーン同士のジャンプや選択肢を図で確認し、ルートとエンディングの抜けをチェックします。',
@@ -3886,6 +4256,94 @@ const ja: Messages = {
   'tour.palette.title': 'コマンドパレット',
   'tour.palette.description':
     '⌘/Ctrl + K でコマンドパレットを開き、任意のシーンやページへ移動したり、シーンの作成や設定の表示などを行えます。',
+  'tour.assistant': 'AI アシスタント',
+  'tour.ai': 'AI ワークスペース',
+  'tour.branch': 'ブランチ執筆',
+  'tour.export': '脚本の書き出し',
+  'tour.settings': '設定ツアー',
+  'tour.cloud': 'アカウントとクラウド同期',
+  'tour.team': 'チーム作業',
+  'tour.assistant.panel.title': 'AI アシスタント',
+  'tour.assistant.panel.description':
+    '執筆中にツールバーの羽ボタンで右側のアシスタントを開くと、現在のシーンについて答えたり、台詞を推敲したり続きを書いたりします。',
+  'tour.assistant.reading.title': 'コンテキストを自動で読み取り',
+  'tour.assistant.reading.description':
+    '現在のシーンを自動で読み取ります。台本の行を入力欄にドラッグして、選んだ文章をもとに回答させることもできます。',
+  'tour.assistant.input.title': '質問と挿入',
+  'tour.assistant.input.description':
+    'Enter で送信します。返答は台本への挿入、選択行の置き換え、スニペットへの保存ができます。',
+  'tour.ai.nav.title': 'AI ワークスペース',
+  'tour.ai.nav.description':
+    'チャット、執筆ツール、分析、キャラクター視点、履歴をここで切り替えます。',
+  'tour.ai.topbar.title': '会話と戻る',
+  'tour.ai.topbar.description':
+    '新しい会話を始めたり、いつでも台本に戻れます。会話はプロジェクトごとに保存されます。',
+  'tour.ai.context.title': 'プロジェクトの資料',
+  'tour.ai.context.description':
+    'キャラクター、シーン、アウトライン、設定を選び、プロジェクトの内容に基づいて回答させます。',
+  'tour.ai.chat.title': '質問を始める',
+  'tour.ai.chat.description':
+    'Enter で送信します。クイックヒントから始めることもできます。台本の行を引用すると、返答でそのまま置き換えられます。',
+  'tour.branch.head.title': 'ブランチ執筆',
+  'tour.branch.head.description':
+    '現在の進行位置からブランチを作り、本編に影響を与えずに物語を書き換えられます。ブランチはいつでも終了または統合できます。',
+  'tour.branch.list.title': 'ブランチに入る',
+  'tour.branch.list.description':
+    'ブランチに入ると、変更はそのブランチだけに保存されます。台本の上に現在のブランチと本編との差分が表示されます。',
+  'tour.branch.actions.title': '比較と統合',
+  'tour.branch.actions.description':
+    '「比較」でブランチの変更を確認し、「統合」で本編に反映します。',
+  'tour.export.formats.title': '脚本を書き出す',
+  'tour.export.formats.description':
+    '書き出し形式を選びます：TXT、Markdown、HTML、JSON、PDF、DOCX。',
+  'tour.export.scope.title': 'チャプターを選ぶ',
+  'tour.export.scope.description':
+    '既定ではすべてのチャプターを書き出します。不要な章やシーンを外して、選択した範囲だけを書き出せます。',
+  'tour.export.options.title': '内容のオプション',
+  'tour.export.options.description':
+    '章名、シーン名、キャラクター名、地の文の印、選択肢、シーン概要を含めるかを決めます。',
+  'tour.export.actions.title': 'ファイルを保存',
+  'tour.export.actions.description':
+    '確認後に保存先を選びます。プロジェクトファイルはツールバーの「プロジェクトを書き出す」で別に保存できます。',
+  'tour.settings.page.title': '設定',
+  'tour.settings.page.description':
+    '外観、言語、AI、クラウド同期、バックアップ、ショートカット、更新をここでまとめて設定します。',
+  'tour.settings.appearance.title': '外観',
+  'tour.settings.appearance.description':
+    'テーマ、配色、エディタの紙面、フォント、行間、密度、表示倍率を切り替えられます。集中モードの幅も調整できます。',
+  'tour.settings.ai.title': 'AI プロバイダー',
+  'tour.settings.ai.description':
+    'AI プロバイダーとモデルを追加し、既定モデルの選択や接続テストができます。API キーはこの端末にのみ保存されます。',
+  'tour.settings.cloud.title': 'クラウド同期',
+  'tour.settings.cloud.description':
+    'ログインするとプロジェクトと設定を同期し、複数の端末で執筆を続けられます。',
+  'tour.settings.backup.title': 'バックアップ',
+  'tour.settings.backup.description':
+    '自動バックアップの間隔と保存数を設定できます。手動バックアップや過去バージョンの復元も可能です。',
+  'tour.settings.shortcuts.title': 'ショートカット',
+  'tour.settings.shortcuts.description':
+    '保存、検索、元に戻す、台詞の挿入などのショートカットを確認・変更できます。',
+  'tour.settings.update.title': '更新',
+  'tour.settings.update.description':
+    '安定版またはベータ版のチャンネルを選び、新しいバージョンを確認・インストールします。',
+  'tour.cloud.page.title': 'アカウント',
+  'tour.cloud.page.description':
+    'ログインするとプロジェクトを同期し、チームに参加して、別の端末でも執筆を続けられます。',
+  'tour.cloud.workspaces.title': '個人スペース',
+  'tour.cloud.workspaces.description':
+    '個人スペースのプロジェクトは自分だけのものです。「入る」で個人プロジェクトの一覧に戻ります。',
+  'tour.cloud.teams.title': 'チームスペース',
+  'tour.cloud.teams.description':
+    '参加しているチームがここに表示されます。チームを選ぶと、プロジェクト、メンバー、招待のページに移動します。',
+  'tour.cloud.sync.title': 'クラウド同期',
+  'tour.cloud.sync.description':
+    '「同期」でローカルの変更をアップロードし、他の端末の変更を取得します。競合はここに表示されます。',
+  'tour.team.head.title': 'チーム',
+  'tour.team.head.description':
+    'チームページにはメンバー、プロジェクト、同期状態が表示されます。右上のボタンで手動同期できます。',
+  'tour.team.tabs.title': 'チームのページ',
+  'tour.team.tabs.description':
+    'プロジェクト、メンバー、招待、設定を切り替えます。管理者はメンバーを招待して役割を割り当てられます。',
   'tab.list': '開いているシーン',
   'tab.close': 'タブを閉じる',
   'tab.reopen': '閉じたタブを開き直す',
@@ -4005,10 +4463,12 @@ const ja: Messages = {
   'snippet.insert': 'スニペットを挿入',
   'snippet.edit': 'スニペットを編集',
   'snippet.confirmDelete': 'スニペット「{name}」を削除しますか？',
-  'snippet.pickLines': 'スニペットにする行を選択',
+  'snippet.pickLines': '行を選択',
   'snippet.pickLine': 'この行を選択',
   'snippet.selectedLines': '{n} 行を選択中',
   'snippet.saveSelected': '選択したスニペットを保存',
+  'snippet.selectAll': 'すべて選択',
+  'snippet.unselectAll': 'すべて解除',
   'continuity.title': '連続性レポート',
   'continuity.scenesWithoutTime': '作中時間が未入力のシーンが {n} 件あります',
   'continuity.range': '{first} → {last}',
@@ -4067,6 +4527,7 @@ const ja: Messages = {
   'ai.chat.contextCount': 'コンテキスト {n}',
   'ai.chat.removeContext': '「{name}」を解除',
   'ai.chat.hint': 'Enter で送信 · Shift + Enter で改行',
+  'ai.chat.reasoning': '思考の強さ',
   'ai.chat.copy': 'コピー',
   'ai.chat.copied': 'コピーしました',
   'ai.chat.regenerate': '再生成',
@@ -4411,9 +4872,91 @@ const ja: Messages = {
   'ai.preview.replaceConfirm':
     '「{scene}」で選択した {n} 行を生成内容に置き換えますか？選択していない行はそのまま残ります。取り消せます。',
   'ai.preview.replaceDone': '選択したセリフを置き換えました',
+  'ai.preview.replaceScene': '現在のシーンを置換',
+  'ai.preview.replaceSceneConfirm':
+    'シーン「{scene}」の全 {n} 行を生成内容に置き換えますか？脚本が変更されますが、取り消せます。',
+  'ai.preview.replaceSceneDone': '現在のシーンを置き換えました',
   'ai.preview.insertUnavailable': '先にエディターでシーンを開いてください',
   'ai.preview.noOriginal': '比較できる原文がありません',
   'ai.preview.draftTitle': '{name} · 候補 {n}',
+
+  'ai.assistant.show': 'AI チャットを開く',
+  'ai.assistant.hide': 'AI チャットを閉じる',
+  'ai.assistant.title': 'AI チャット',
+  'ai.assistant.reading': '参照中',
+  'ai.assistant.askPlaceholder': '「{name}」について質問…',
+  'ai.assistant.placeholder': '質問を入力…',
+  'ai.assistant.linesLabel': '{n} 行の台詞',
+  'ai.assistant.quick.script.continue.label': 'このシーンを続ける',
+  'ai.assistant.quick.script.continue.prompt':
+    '現在のシーンの最後の行から続きを書いてください。キャラクターの口調は揃えてください。続きの脚本だけを、「キャラクター名：台詞」の形式で返してください。',
+  'ai.assistant.quick.script.polish.label': '台詞を推敲',
+  'ai.assistant.quick.script.polish.prompt':
+    '現在のシーンの台詞を、より自然でキャラクターらしくなるように推敲してください。修正後の脚本だけを、「キャラクター名：台詞」の形式で返してください。',
+  'ai.assistant.quick.script.review.label': 'このシーンを確認',
+  'ai.assistant.quick.script.review.prompt':
+    '現在のシーンには、テンポ、論理、キャラクターの言行などにどんな問題がありますか？順に指摘し、修正案を示してください。',
+  'ai.assistant.attachLines.polish.label': 'この行を推敲',
+  'ai.assistant.attachLines.polish.prompt':
+    '以下の台詞を、意味とキャラクターの口調を保ちながら推敲してください。修正後の脚本だけを、同じ「キャラクター名：台詞」の形式で返してください。',
+  'ai.assistant.attachLines.rewrite.label': 'より自然に書き直す',
+  'ai.assistant.attachLines.rewrite.prompt':
+    '以下の台詞を、より自然で緊張感が出るように書き直してください。修正後の脚本だけを、同じ「キャラクター名：台詞」の形式で返してください。',
+  'ai.assistant.attachLines.review.label': '問題を探す',
+  'ai.assistant.attachLines.review.prompt':
+    '以下の台詞には、口調、論理、キャラクター設定の面でどんな問題がありますか？順に指摘し、修正案を示してください。',
+  'ai.assistant.dropHint': '台詞をここにドラッグ',
+  'ai.assistant.dropLines': 'ドロップしてこの行をチャットに追加',
+  'ai.assistant.dropText': 'ドロップして選択した文字をチャットに追加',
+  'ai.assistant.removeAttachment': '「{name}」を外す',
+  'ai.assistant.quoteTitle': '引用した内容',
+  'ai.assistant.viewQuote': '引用した内容を表示',
+  'ai.assistant.appendOutline': 'アウトラインに追記',
+  'ai.assistant.appendOutlineDone': 'アウトラインに追記しました',
+  'ai.assistant.appendOutlineConfirm': 'この返信をアウトラインの末尾に追記しますか？',
+  'ai.assistant.setTerm': '用語の説明にする',
+  'ai.assistant.setTermDone': '用語の説明を更新しました',
+  'ai.assistant.setTermConfirm': '「{name}」の説明をこの返信で置き換えますか？',
+  'ai.assistant.writeFailed':
+    'アウトラインを読み込めなかったため、書き込みませんでした。アウトライン画面を開いて確認してください。',
+  'ai.assistant.welcome.outline.title': 'アウトラインを一緒に練る',
+  'ai.assistant.welcome.outline.body':
+    'AI は現在のアウトラインを読み込んでいます。展開の肉付けや構成の確認を頼み、気に入った返信をアウトラインに追記できます。',
+  'ai.assistant.welcome.terms.title': '設定を膨らませる',
+  'ai.assistant.welcome.terms.body':
+    '一覧で用語を選ぶと、AI がそれを読み込みます。詳細の追加や矛盾の確認を頼み、返信を用語の説明に書き込めます。',
+  'ai.assistant.welcome.script.title': 'このシーンについて質問',
+  'ai.assistant.welcome.script.body':
+    'AI は現在のシーンの脚本を読み込んでいます。続きの執筆、推敲、問題の指摘が頼めます。特定の行について質問するには、行をこの欄にドラッグするか、見出し欄の「行を選択」でチェックして「AI に聞く」を選んでください。返信は選択した行と差し替えたり、シーンに追記したりできます。',
+  'ai.assistant.welcome.general.body':
+    '展開、キャラクター、設定について質問できます。プロジェクトの資料を関連付けてから聞くこともできます。',
+  'ai.assistant.quick.outline.structure.label': '構成を確認',
+  'ai.assistant.quick.outline.structure.prompt':
+    '現在のアウトラインの構成を確認してください。どの部分が間延びし、どの転換に伏線が足りませんか？該当する箇所を指摘し、修正案を示してください。',
+  'ai.assistant.quick.outline.expand.label': '展開を膨らませる',
+  'ai.assistant.quick.outline.expand.prompt':
+    '既存の設定を変えずに、以下の展開にディテールと転換を加えてください。Markdown のリストで出力してください：\n\n',
+  'ai.assistant.quick.outline.holes.label': '矛盾を探す',
+  'ai.assistant.quick.outline.holes.prompt':
+    '現在のアウトラインで、因果関係が通らない、またはキャラクターの動機が足りない箇所はどこですか？順に挙げ、補い方を説明してください。',
+  'ai.assistant.quick.terms.expand.label': 'この設定に詳細を足す',
+  'ai.assistant.quick.terms.expand.prompt':
+    '選択中の用語に設定の詳細を加えてください。物語での役割、他の設定との関係、仕込める伏筆など。',
+  'ai.assistant.quick.terms.conflict.label': '設定の矛盾を確認',
+  'ai.assistant.quick.terms.conflict.prompt':
+    '選択中の用語は、アウトラインや既存の設定と矛盾したり曖昧になったりしていませんか？順に指摘し、修正案を示してください。',
+  'ai.assistant.quick.terms.propose.label': '新しい設定を提案',
+  'ai.assistant.quick.terms.propose.prompt':
+    '現在のアウトラインと既存の用語から、まだ足りない世界観設定を 3 つ提案してください。それぞれ名前と 1〜2 文の説明を添えて。',
+  'ai.assistant.attach.expand.label': 'この部分を膨らませる',
+  'ai.assistant.attach.expand.prompt':
+    '既存の設定を変えずに、以下の部分を膨らませてください。Markdown で出力してください：',
+  'ai.assistant.attach.review.label': '問題と矛盾を探す',
+  'ai.assistant.attach.review.prompt':
+    '以下の部分にはどんな論理の問題、またはアウトラインの他の部分との矛盾がありますか？順に指摘し、修正案を示してください。',
+  'ai.assistant.attach.ideas.label': '3 つの方向性を出す',
+  'ai.assistant.attach.ideas.prompt':
+    '以下の部分について、異なる 3 つの展開の方向性を 2〜3 文ずつで提案してください。',
 
   'team.switcher': 'ワークスペースを切り替え',
   'team.personal': '個人スペース',
@@ -4659,6 +5202,9 @@ const ru: Messages = {
   'editor.saving': 'Сохранение…',
   'editor.error': 'Ошибка сохранения',
   'editor.saveNow': 'Сохранить сейчас',
+  'editor.askAI': 'Спросить AI',
+  'editor.askAIHint': 'Открыть чат с AI; строки можно также перетащить в него',
+  'editor.askAILines': 'Спросить AI о строках ({n})',
   'line.dialogue': 'Реплика',
   'line.stage': 'Ремарка',
   'line.choice': 'Выбор',
@@ -4668,7 +5214,7 @@ const ru: Messages = {
   'line.insertDialogue': 'Вставить реплику ниже',
   'line.insertStage': 'Вставить ремарку ниже',
   'line.delete': 'Удалить строку',
-  'line.dragHint': 'Перетащите для сортировки (или ↑ ↓ после фокуса)',
+  'line.dragHint': 'Перетащите для сортировки или в чат с AI (или ↑ ↓ после фокуса)',
   'line.stagePlaceholder': 'Ремарка, напр.: Старая улица · сумерки',
   'line.dialoguePlaceholder': 'Реплика',
   'line.monologuePlaceholder': 'Внутренний монолог',
@@ -4819,6 +5365,9 @@ const ru: Messages = {
   'outline.board.editHint': 'Двойной щелчок — изменить',
   'outline.board.bodyPlaceholder': 'Подробности (поддерживается Markdown)',
   'outline.board.confirmDelete': 'Удалить «{name}» и вложенные элементы ({n})?',
+  'outline.askAI': 'Спросить AI',
+  'outline.askAISelection': 'Спросить AI о выделенном',
+  'outline.askAINode': 'Спросить AI о «{name}»',
 
   'close.unsaved': 'Есть несохранённые изменения.',
   'close.keepEditing': 'Продолжить редактирование',
@@ -5156,6 +5705,14 @@ const ru: Messages = {
   'term.links.add': 'Добавить связь',
   'term.links.pick': 'Выберите термин или персонажа…',
   'term.links.notePlaceholder': 'Как они связаны (необязательно)',
+  'term.askAI': 'Спросить AI о «{name}»',
+  'term.ai.write': 'Написать с AI',
+  'term.ai.rewrite': 'Переписать с AI',
+  'term.ai.generating': 'AI пишет…',
+  'term.ai.replaceConfirm': 'Заменить текущее описание текстом от AI?',
+  'term.ai.empty': '(нет)',
+  'term.ai.prompt':
+    'Напишите описание приведённой ниже статьи глоссария (категория: {category}) для библии мира визуальной новеллы. Опирайтесь на существующий план и записи: за 2–4 предложения объясните, что это такое и какую роль играет в сюжете; если описание уже есть, перепишите его. Не противоречьте существующему материалу и не выдумывайте конкретные события сюжета. Верните только текст описания, без заголовка и пояснений.',
 
   'thread.title': 'Сюжетные линии',
   'thread.progressTitle': 'Раскрыто: {n}%',
@@ -5400,7 +5957,7 @@ const ru: Messages = {
     'Сохраняйте снимки текущей сцены и в любой момент откатывайтесь к прошлым версиям. Выберите два снимка, чтобы сравнить их.',
   'tour.nav.title': 'Навигация',
   'tour.nav.description':
-    'Схема, карточки, проверка, глоссарий, линии, хронология и статистика — здесь. Щёлкните, чтобы перейти; ещё раз — вернуться к сценарию.',
+    'Здесь собраны AI-пространство, схема сюжета, доска сцен, проверки, глоссарий, сюжетные линии, таймлайн и статистика. Нажмите, чтобы переключиться; ещё раз — чтобы вернуться к сценарию.',
   'tour.flow.title': 'Поток сюжета',
   'tour.flow.description':
     'Переходы и выборы между сценами собраны в схему — проверьте полноту ветвлений, маршрутов и концовок.',
@@ -5440,6 +5997,93 @@ const ru: Messages = {
   'tour.palette.title': 'Командная панель',
   'tour.palette.description':
     'Нажмите ⌘/Ctrl + K, чтобы перейти к любой сцене или странице, создать сцену, открыть настройки и не только.',
+  'tour.assistant': 'AI-помощник',
+  'tour.ai': 'AI-пространство',
+  'tour.branch': 'Работа с ветками',
+  'tour.export': 'Экспорт сценария',
+  'tour.settings': 'Тур по настройкам',
+  'tour.cloud': 'Аккаунт и облако',
+  'tour.team': 'Командная работа',
+  'tour.assistant.panel.title': 'AI-помощник',
+  'tour.assistant.panel.description':
+    'Во время работы откройте помощника кнопкой с пером на панели инструментов: он ответит по текущей сцене, отредактирует реплики или продолжит сюжет.',
+  'tour.assistant.reading.title': 'Контекст подключается сам',
+  'tour.assistant.reading.description':
+    'Помощник автоматически читает текущую сцену. Можно перетащить строки сценария в поле ввода, чтобы ответ опирался на выбранный текст.',
+  'tour.assistant.input.title': 'Спросите и вставьте',
+  'tour.assistant.input.description':
+    'Нажмите Enter, чтобы отправить. Ответ можно вставить в сценарий, заменить выделенные строки или сохранить в сниппеты.',
+  'tour.ai.nav.title': 'AI-пространство',
+  'tour.ai.nav.description':
+    'Чат, инструменты письма, анализ, взгляд персонажа и история переключаются здесь.',
+  'tour.ai.topbar.title': 'Диалоги и возврат',
+  'tour.ai.topbar.description':
+    'Начните новый диалог или вернитесь к сценарию. Диалоги сохраняются по проекту.',
+  'tour.ai.context.title': 'Материалы проекта',
+  'tour.ai.context.description':
+    'Отметьте персонажей, сцены, план и настройки, чтобы ответы опирались на материалы проекта.',
+  'tour.ai.chat.title': 'Начните спрашивать',
+  'tour.ai.chat.description':
+    'Нажмите Enter, чтобы отправить вопрос, или начните с подсказки. Цитату из сценария можно сразу заменить ответом.',
+  'tour.branch.head.title': 'Работа с ветками',
+  'tour.branch.head.description':
+    'Создайте ветку от текущего прогресса и меняйте сюжет, не затрагивая основную линию. Ветку можно закрыть или слить в любой момент.',
+  'tour.branch.list.title': 'Войти в ветку',
+  'tour.branch.list.description':
+    'В ветке изменения сохраняются только в ней. Над сценарием показаны текущая ветка и отличия от основной линии.',
+  'tour.branch.actions.title': 'Сравнить и слить',
+  'tour.branch.actions.description':
+    'Кнопка «Сравнить» показывает изменения ветки, а «Слить» переносит их в основную линию.',
+  'tour.export.formats.title': 'Экспорт сценария',
+  'tour.export.formats.description': 'Выберите формат: TXT, Markdown, HTML, JSON, PDF или DOCX.',
+  'tour.export.scope.title': 'Выбор глав',
+  'tour.export.scope.description':
+    'По умолчанию экспортируются все главы. Снимите отметки с ненужных глав или сцен, чтобы выгрузить только выбранное.',
+  'tour.export.options.title': 'Содержимое файла',
+  'tour.export.options.description':
+    'Выберите, включать ли названия глав и сцен, имена персонажей, пометки повествования, варианты ответов и краткое содержание сцен.',
+  'tour.export.actions.title': 'Сохранить файл',
+  'tour.export.actions.description':
+    'Подтвердите и выберите место сохранения. Файл проекта можно отдельно сохранить кнопкой «Экспорт проекта» на панели инструментов.',
+  'tour.settings.page.title': 'Настройки',
+  'tour.settings.page.description':
+    'Внешний вид, язык, AI, облачная синхронизация, резервные копии, горячие клавиши и обновления собраны здесь.',
+  'tour.settings.appearance.title': 'Внешний вид',
+  'tour.settings.appearance.description':
+    'Меняйте тему, палитру, фон редактора, шрифт, интервал, плотность и масштаб интерфейса, а также ширину режима концентрации.',
+  'tour.settings.ai.title': 'AI-провайдеры',
+  'tour.settings.ai.description':
+    'Добавьте своих AI-провайдеров и модели, выберите модель по умолчанию и проверьте подключение. API-ключи хранятся только на этом устройстве.',
+  'tour.settings.cloud.title': 'Облачная синхронизация',
+  'tour.settings.cloud.description':
+    'После входа проекты и настройки синхронизируются, и работу можно продолжить на других устройствах.',
+  'tour.settings.backup.title': 'Резервные копии',
+  'tour.settings.backup.description':
+    'Настройте интервал и число автоматических копий, а также создавайте копии вручную и восстанавливайте прошлые версии.',
+  'tour.settings.shortcuts.title': 'Горячие клавиши',
+  'tour.settings.shortcuts.description':
+    'Просматривайте и меняйте сочетания клавиш для сохранения, поиска, отмены и вставки реплик.',
+  'tour.settings.update.title': 'Обновления',
+  'tour.settings.update.description':
+    'Выберите стабильный или тестовый канал, проверьте и установите новую версию.',
+  'tour.cloud.page.title': 'Аккаунт',
+  'tour.cloud.page.description':
+    'После входа можно синхронизировать проекты, вступать в команды и продолжать работу на других устройствах.',
+  'tour.cloud.workspaces.title': 'Личное пространство',
+  'tour.cloud.workspaces.description':
+    'Проекты личного пространства принадлежат только вам. Кнопка «Войти» возвращает к личным проектам.',
+  'tour.cloud.teams.title': 'Пространства команд',
+  'tour.cloud.teams.description':
+    'Здесь показаны ваши команды. Выберите команду, чтобы открыть её проекты, участников и приглашения.',
+  'tour.cloud.sync.title': 'Облачная синхронизация',
+  'tour.cloud.sync.description':
+    'Кнопка «Синхронизировать» отправляет локальные изменения в облако и получает изменения с других устройств; конфликты появятся здесь.',
+  'tour.team.head.title': 'Команда',
+  'tour.team.head.description':
+    'На странице команды видны участники, проекты и состояние синхронизации. Кнопка справа запускает синхронизацию вручную.',
+  'tour.team.tabs.title': 'Страницы команды',
+  'tour.team.tabs.description':
+    'Переключайтесь между проектами, участниками, приглашениями и настройками. Администраторы могут приглашать участников и назначать роли.',
   'tab.list': 'Открытые сцены',
   'tab.close': 'Закрыть вкладку',
   'tab.reopen': 'Восстановить закрытую вкладку',
@@ -5559,10 +6203,12 @@ const ru: Messages = {
   'snippet.insert': 'Вставить фрагмент',
   'snippet.edit': 'Изменить фрагмент',
   'snippet.confirmDelete': 'Удалить фрагмент «{name}»?',
-  'snippet.pickLines': 'Выбрать строки для фрагмента',
+  'snippet.pickLines': 'Выбрать строки',
   'snippet.pickLine': 'Выбрать эту строку',
   'snippet.selectedLines': 'Выбрано строк: {n}',
   'snippet.saveSelected': 'Сохранить выбранный фрагмент',
+  'snippet.selectAll': 'Выбрать все',
+  'snippet.unselectAll': 'Снять выбор',
   'continuity.title': 'Отчёт о непрерывности',
   'continuity.scenesWithoutTime': 'Сцен без времени истории: {n}',
   'continuity.range': '{first} → {last}',
@@ -5622,6 +6268,7 @@ const ru: Messages = {
   'ai.chat.contextCount': 'Контекст {n}',
   'ai.chat.removeContext': 'Отвязать «{name}»',
   'ai.chat.hint': 'Enter — отправить · Shift + Enter — новая строка',
+  'ai.chat.reasoning': 'Глубина рассуждений',
   'ai.chat.copy': 'Копировать',
   'ai.chat.copied': 'Скопировано',
   'ai.chat.regenerate': 'Сгенерировать снова',
@@ -5970,9 +6617,91 @@ const ru: Messages = {
   'ai.preview.replaceConfirm':
     'Заменить {n} выбранных реплик в «{scene}» сгенерированным текстом? Невыбранные реплики останутся; действие можно отменить.',
   'ai.preview.replaceDone': 'Выбранные реплики заменены',
+  'ai.preview.replaceScene': 'Заменить текущую сцену',
+  'ai.preview.replaceSceneConfirm':
+    'Заменить все {n} строк сцены «{scene}» сгенерированным текстом? Сценарий изменится, действие можно отменить.',
+  'ai.preview.replaceSceneDone': 'Текущая сцена заменена',
   'ai.preview.insertUnavailable': 'Сначала откройте сцену в редакторе',
   'ai.preview.noOriginal': 'Нет оригинала для сравнения',
   'ai.preview.draftTitle': '{name} · вариант {n}',
+
+  'ai.assistant.show': 'Открыть чат с AI',
+  'ai.assistant.hide': 'Закрыть чат с AI',
+  'ai.assistant.title': 'Чат с AI',
+  'ai.assistant.reading': 'Читает',
+  'ai.assistant.askPlaceholder': 'Спросить о «{name}»…',
+  'ai.assistant.placeholder': 'Спросите…',
+  'ai.assistant.linesLabel': 'Строк: {n}',
+  'ai.assistant.quick.script.continue.label': 'Продолжить сцену',
+  'ai.assistant.quick.script.continue.prompt':
+    'Продолжите текущую сцену с последней строки, сохраняя голоса персонажей. Верните только новый сценарий, по строке «Персонаж: реплика» на каждую реплику.',
+  'ai.assistant.quick.script.polish.label': 'Отшлифовать диалоги',
+  'ai.assistant.quick.script.polish.prompt':
+    'Отшлифуйте диалоги текущей сцены, чтобы они звучали естественно и соответствовали персонажам. Верните только исправленный сценарий, по строке «Персонаж: реплика» на каждую реплику.',
+  'ai.assistant.quick.script.review.label': 'Разобрать сцену',
+  'ai.assistant.quick.script.review.prompt':
+    'Есть ли в текущей сцене проблемы с темпом, логикой или непоследовательностью персонажей? Перечислите каждую с предложенной правкой.',
+  'ai.assistant.attachLines.polish.label': 'Отшлифовать эти строки',
+  'ai.assistant.attachLines.polish.prompt':
+    'Отшлифуйте приведённые ниже реплики, сохранив их смысл и голос каждого персонажа. Верните только исправленный сценарий в том же виде «Персонаж: реплика».',
+  'ai.assistant.attachLines.rewrite.label': 'Сделать естественнее',
+  'ai.assistant.attachLines.rewrite.prompt':
+    'Перепишите приведённые ниже реплики так, чтобы они звучали естественнее и напряжённее. Верните только исправленный сценарий в том же виде «Персонаж: реплика».',
+  'ai.assistant.attachLines.review.label': 'Найти проблемы',
+  'ai.assistant.attachLines.review.prompt':
+    'Что не так в приведённых ниже репликах с точки зрения тона, логики или образа персонажа? Перечислите каждую проблему с предложенной правкой.',
+  'ai.assistant.dropHint': 'Перетащите строки сюда',
+  'ai.assistant.dropLines': 'Отпустите, чтобы добавить строку в чат',
+  'ai.assistant.dropText': 'Отпустите, чтобы добавить выбранный текст в чат',
+  'ai.assistant.removeAttachment': 'Убрать «{name}»',
+  'ai.assistant.quoteTitle': 'Цитируемый текст',
+  'ai.assistant.viewQuote': 'Показать цитируемый текст',
+  'ai.assistant.appendOutline': 'Добавить в план',
+  'ai.assistant.appendOutlineDone': 'Добавлено в план',
+  'ai.assistant.appendOutlineConfirm': 'Добавить этот ответ в конец плана?',
+  'ai.assistant.setTerm': 'Сделать описанием термина',
+  'ai.assistant.setTermDone': 'Описание термина обновлено',
+  'ai.assistant.setTermConfirm': 'Заменить описание «{name}» этим ответом?',
+  'ai.assistant.writeFailed':
+    'План не удалось прочитать, поэтому ничего не записано. Откройте страницу плана и попробуйте снова.',
+  'ai.assistant.welcome.outline.title': 'Продумать план вместе',
+  'ai.assistant.welcome.outline.body':
+    'AI прочитал текущий план. Попросите его раскрыть сюжетный момент или проверить структуру, а затем добавьте подходящий ответ в план.',
+  'ai.assistant.welcome.terms.title': 'Дополнить мир',
+  'ai.assistant.welcome.terms.body':
+    'Выберите термин в списке, и AI его прочитает. Попросите добавить деталей или найти противоречия, а затем запишите ответ в описание термина.',
+  'ai.assistant.welcome.script.title': 'Спросить об этой сцене',
+  'ai.assistant.welcome.script.body':
+    'AI прочитал сценарий текущей сцены: может продолжить, отшлифовать или разобрать её. Чтобы спросить об отдельных строках, перетащите их в эту колонку или отметьте через «Выбрать строки» в заголовке и нажмите «Спросить AI»; ответ можно подставить вместо выбранных строк или добавить в сцену.',
+  'ai.assistant.welcome.general.body':
+    'Спрашивайте о сюжете, персонажах и мире или сначала добавьте материалы проекта.',
+  'ai.assistant.quick.outline.structure.label': 'Проверить структуру',
+  'ai.assistant.quick.outline.structure.prompt':
+    'Проверьте структуру текущего плана: какие части затянуты и каким поворотам не хватает подготовки? Укажите конкретные места и предложите правки.',
+  'ai.assistant.quick.outline.expand.label': 'Раскрыть сюжетный момент',
+  'ai.assistant.quick.outline.expand.prompt':
+    'Раскройте приведённый ниже сюжетный момент, добавив деталей и поворота и сохранив все установленные факты. Ответьте списком в Markdown:\n\n',
+  'ai.assistant.quick.outline.holes.label': 'Найти логические дыры',
+  'ai.assistant.quick.outline.holes.prompt':
+    'Где в текущем плане нарушена причинность или не хватает мотивации персонажей? Перечислите каждый случай и способ исправления.',
+  'ai.assistant.quick.terms.expand.label': 'Дополнить этот термин',
+  'ai.assistant.quick.terms.expand.prompt':
+    'Дополните выбранный термин: его роль в сюжете, связи с другими записями и возможности для предпосылок.',
+  'ai.assistant.quick.terms.conflict.label': 'Проверить противоречия',
+  'ai.assistant.quick.terms.conflict.prompt':
+    'Противоречит ли выбранный термин плану или другим записям, или есть неясности? Перечислите каждый случай с предложенной правкой.',
+  'ai.assistant.quick.terms.propose.label': 'Предложить новые записи',
+  'ai.assistant.quick.terms.propose.prompt':
+    'На основе текущего плана и существующих терминов предложите 3 недостающих элемента мира: название и описание в одно-два предложения для каждого.',
+  'ai.assistant.attach.expand.label': 'Раскрыть эту часть',
+  'ai.assistant.attach.expand.prompt':
+    'Раскройте приведённую ниже часть, сохранив все установленные факты. Ответьте в Markdown:',
+  'ai.assistant.attach.review.label': 'Найти проблемы и противоречия',
+  'ai.assistant.attach.review.prompt':
+    'Что нелогично в приведённой ниже части или где она противоречит остальному плану? Перечислите каждый случай с предложенной правкой.',
+  'ai.assistant.attach.ideas.label': 'Предложить 3 направления',
+  'ai.assistant.attach.ideas.prompt':
+    'Предложите 3 разных направления развития для приведённой ниже части, каждое — в двух-трёх предложениях.',
 
   'team.switcher': 'Переключить рабочее пространство',
   'team.personal': 'Личное пространство',

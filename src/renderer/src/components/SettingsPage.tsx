@@ -15,7 +15,7 @@ export function SettingsPage({ onClose }: { onClose(): void }): React.JSX.Elemen
   const update = useSettings((s) => s.update)
 
   return (
-    <main className="editor settings-page">
+    <main className="editor settings-page" data-tour="settings-page">
       <div className="editor-head">
         <h2>{t('settings.title')}</h2>
         <button className="ghost" onClick={onClose}>

@@ -53,7 +53,7 @@ export function ShortcutSettings(): React.JSX.Element {
   }, [recording, isMac, update, shortcuts])
 
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-tour="settings-shortcuts">
       <h3>{t('settings.shortcuts')}</h3>
       <ul className="shortcut-list">
         {SHORTCUT_COMMANDS.map((command) => {

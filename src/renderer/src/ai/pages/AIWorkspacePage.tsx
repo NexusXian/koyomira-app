@@ -5,7 +5,13 @@ import { useT } from '../../stores/settings'
 import { useWorkspace } from '../../stores/workspace'
 import { AICharacterDetail } from '../components/AICharacterDetail'
 import { AIContextPanel } from '../components/AIContextPanel'
-import { resolveContextRefs, useAIContextGroups, useAIProjectData } from '../data'
+import {
+  resolveContextRefs,
+  useAIContextGroups,
+  useAIContextLineRefs,
+  useAIProjectData,
+  useAIProjectLineIds
+} from '../data'
 import { AI_NAV, AI_VIEW_KEYS } from '../meta'
 import { useAI } from '../store'
 import { AIAnalysisPage } from './AIAnalysisPage'
@@ -19,6 +25,8 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
   const projectId = useWorkspace((s) => s.activeProjectId)
   const data = useAIProjectData()
   const groups = useAIContextGroups(data)
+  const lineRefs = useAIContextLineRefs(data)
+  const lineIds = useAIProjectLineIds(data)
   const view = useAI((s) => s.view)
   const contextPanelOpen = useAI((s) => s.contextPanelOpen)
   const conversations = useAI((s) => s.conversations)
@@ -32,8 +40,8 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
   const conversation = conversations.find((item) => item.id === activeConversationId) ?? null
   const selectedIds = conversation?.contextIds
   const contextRefs = useMemo(
-    () => resolveContextRefs(selectedIds ?? [], groups),
-    [selectedIds, groups]
+    () => resolveContextRefs(selectedIds ?? [], groups, lineRefs),
+    [selectedIds, groups, lineRefs]
   )
   const liveKey = useMemo(
     () =>
@@ -54,8 +62,8 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
 
   useEffect(() => {
     if (!projectId || !data.ready || !liveKey) return
-    useAI.getState().pruneContexts(new Set(liveKey.split('|')))
-  }, [projectId, data.ready, liveKey])
+    useAI.getState().pruneContexts(new Set(liveKey.split('|')), lineIds)
+  }, [projectId, data.ready, liveKey, lineIds])
 
   if (!data.project) {
     return (
@@ -67,7 +75,7 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
 
   return (
     <div className="ai-shell">
-      <nav className="ai-nav" aria-label={t('ai.title')}>
+      <nav className="ai-nav" aria-label={t('ai.title')} data-tour="ai-nav">
         <div className="ai-nav-brand">
           <span className="ai-nav-mark">
             <Feather />
@@ -102,7 +110,7 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
       </nav>
 
       <section className="ai-main">
-        <header className="ai-topbar">
+        <header className="ai-topbar" data-tour="ai-topbar">
           <div className="ai-topbar-title">
             <h1>{t(AI_VIEW_KEYS[view])}</h1>
             <span>{data.project.title}</span>
@@ -139,7 +147,7 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
         </header>
 
         {view === 'chat' ? (
-          <AIChatPage data={data} groups={groups} />
+          <AIChatPage data={data} contextRefs={contextRefs} />
         ) : view === 'tools' ? (
           <AIToolsPage data={data} contextRefs={contextRefs} onOpenScene={onOpenScene} />
         ) : view === 'analysis' ? (
@@ -156,6 +164,7 @@ export function AIWorkspacePage({ onOpenScene }: { onOpenScene(): void }): React
           <div className="ai-context-backdrop" onClick={toggleContextPanel} />
           <AIContextPanel
             groups={groups}
+            lineRefs={lineRefs}
             characters={data.characters}
             onOpenCharacter={setCharacterId}
             onClose={toggleContextPanel}

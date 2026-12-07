@@ -25,11 +25,13 @@ const DEFAULT_OPEN: Record<AIContextType, boolean> = {
 
 export function AIContextPanel({
   groups,
+  lineRefs,
   characters,
   onOpenCharacter,
   onClose
 }: {
   groups: readonly AIContextGroup[]
+  lineRefs?: ReadonlyMap<string, AIContextReference>
   characters: readonly Character[]
   onOpenCharacter(id: ID): void
   onClose(): void
@@ -55,7 +57,7 @@ export function AIContextPanel({
   const allItems = groups.flatMap((group) => group.items)
   const byId = new Map(allItems.map((item) => [item.id, item]))
   const selected = selectedIds
-    .map((id) => byId.get(id))
+    .map((id) => byId.get(id) ?? lineRefs?.get(id))
     .filter((item): item is AIContextReference => Boolean(item))
   const search = query.trim().toLowerCase()
   const visibleGroups = groups
@@ -92,7 +94,7 @@ export function AIContextPanel({
   }
 
   return (
-    <aside className="ai-context" aria-label={t('ai.context.title')}>
+    <aside className="ai-context" aria-label={t('ai.context.title')} data-tour="ai-context-panel">
       <div className="ai-context-head">
         <div>
           <h2>{t('ai.context.title')}</h2>

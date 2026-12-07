@@ -11,6 +11,7 @@ import {
   Redo2,
   Save,
   Search,
+  Sparkles,
   Split,
   StickyNote,
   Trash2,
@@ -22,6 +23,7 @@ import {
 import type { Annotation, ID, ScriptLineDraft, ScriptLineType } from '../../../shared/types'
 import { countWords } from '../../../shared/wordCount'
 import type { MessageKey } from '../../../shared/messages'
+import { askAI, linesTarget } from '../ai/assistant'
 import { useAnnotations } from '../stores/annotations'
 import { useCaret } from '../stores/caret'
 import { useHistory } from '../stores/history'
@@ -32,6 +34,7 @@ import { useSettings, useT } from '../stores/settings'
 import { useSearch } from '../stores/search'
 import { useWorkspace, type SaveStatus } from '../stores/workspace'
 import { analyzeFlow, ENDING_COLORS, newOption, type IssueKind } from '../utils/branching'
+import { LINE_DRAG_TYPE, LINE_TEXT_DRAG_TYPE } from '../utils/lines'
 import { shortcutForEvent } from '../utils/shortcuts'
 import { ChoiceLine, JumpLine, SetLine } from './BranchLines'
 import { LineAnnotations } from './LineAnnotations'
@@ -127,8 +130,6 @@ function moveLine(from: number, to: number): void {
   if (next) useWorkspace.getState().setLines(next, { action: 'move', lineId: next[to]?.id })
 }
 
-const DRAG_TYPE = 'application/x-koyomira-line'
-
 export function ScriptEditor(): React.JSX.Element {
   const t = useT()
   const chapter = useWorkspace((s) => s.chapters.find((c) => c.id === s.activeChapterId))
@@ -164,6 +165,7 @@ export function ScriptEditor(): React.JSX.Element {
 
   const chapterId = chapter?.id ?? null
   const capture = chapterId !== null && captureFor === chapterId
+  const allPicked = lines.length > 0 && picked.length === lines.length
 
   const rememberCaret = (lineId: ID, offset: number): void => {
     if (!chapterId) return
@@ -261,6 +263,14 @@ export function ScriptEditor(): React.JSX.Element {
     dropIndex !== null &&
     dropIndex !== dragIndex &&
     dropIndex !== dragIndex + 1
+  // The picked lines go to the AI chat as quoted script, so a reply can replace them.
+  const askPicked = (): void => {
+    const target = linesTarget(picked, chapter.id, lines, characters, {
+      stage: t('line.stage'),
+      narration: t('speaker.narration')
+    })
+    if (target) askAI(target)
+  }
 
   return (
     <main className="editor" data-tour="script-editor" ref={editorRef} onScroll={rememberScroll}>
@@ -311,6 +321,16 @@ export function ScriptEditor(): React.JSX.Element {
             <BookMarked />
           </button>
         </span>
+        <button
+          className="ghost"
+          title={capture && picked.length > 0 ? undefined : t('editor.askAIHint')}
+          onClick={() => (capture && picked.length > 0 ? askPicked() : askAI())}
+        >
+          <Sparkles />
+          {capture && picked.length > 0
+            ? t('editor.askAILines', { n: picked.length })
+            : t('editor.askAI')}
+        </button>
         <button className="ghost" onClick={() => void flush()} disabled={saveStatus === 'saved'}>
           <Save />
           {t('editor.saveNow')}
@@ -322,6 +342,13 @@ export function ScriptEditor(): React.JSX.Element {
         <div className="snippet-capture">
           <BookMarked />
           <span>{t('snippet.selectedLines', { n: picked.length })}</span>
+          <button
+            className="ghost"
+            disabled={lines.length === 0}
+            onClick={() => setPicked(allPicked ? [] : lines.map((line) => line.id))}
+          >
+            {t(allPicked ? 'snippet.unselectAll' : 'snippet.selectAll')}
+          </button>
           <button
             className="primary"
             disabled={picked.length === 0}
@@ -349,8 +376,7 @@ export function ScriptEditor(): React.JSX.Element {
             className="scene-end-link"
             onClick={() => {
               // The notes are the first section of the right panel, so opening it shows them.
-              const layout = useLayout.getState()
-              if (layout.collapsed.right) layout.toggleCollapsed('right')
+              useLayout.getState().showPanels()
             }}
           >
             {t('annotation.review')}
@@ -385,7 +411,7 @@ export function ScriptEditor(): React.JSX.Element {
                 speaker ? ({ '--char-color': speaker.color } as React.CSSProperties) : undefined
               }
               onDragOver={(e) => {
-                if (dragIndex === null || !e.dataTransfer.types.includes(DRAG_TYPE)) return
+                if (dragIndex === null || !e.dataTransfer.types.includes(LINE_DRAG_TYPE)) return
                 e.preventDefault()
                 e.dataTransfer.dropEffect = 'move'
                 const r = e.currentTarget.getBoundingClientRect()
@@ -409,7 +435,7 @@ export function ScriptEditor(): React.JSX.Element {
                   const li = e.currentTarget.closest('li')
                   if (li) e.dataTransfer.setDragImage(li, 20, 16)
                   e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData(DRAG_TYPE, line.id)
+                  e.dataTransfer.setData(LINE_DRAG_TYPE, line.id)
                   setDragIndex(i)
                 }}
                 onDragEnd={endDrag}
@@ -482,6 +508,15 @@ export function ScriptEditor(): React.JSX.Element {
                   onKeyUp={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
                   onSelect={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
                   onBlur={(e) => rememberCaret(line.id, e.currentTarget.selectionStart)}
+                  onDragStart={(e) => {
+                    // Dragged text carries its line, so the AI chat can offer to replace it.
+                    const { selectionStart, selectionEnd } = e.currentTarget
+                    if (selectionStart === selectionEnd) return
+                    e.dataTransfer.setData(
+                      LINE_TEXT_DRAG_TYPE,
+                      JSON.stringify({ lineId: line.id, start: selectionStart, end: selectionEnd })
+                    )
+                  }}
                 />
               )}
               {issues && (

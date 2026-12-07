@@ -3,6 +3,20 @@ export interface DiffLine {
   text: string
 }
 
+export type DiffCellKind = DiffLine['kind'] | 'empty'
+
+export interface DiffCell {
+  kind: DiffCellKind
+  text: string
+  /** 1-based line number; null for a blank cell that keeps both sides aligned. */
+  number: number | null
+}
+
+export interface DiffRow {
+  left: DiffCell
+  right: DiffCell
+}
+
 /** Line-level Longest Common Subsequence diff for previews. */
 export function diffLines(before: string, after: string): DiffLine[] {
   const a = before.replace(/\r\n/g, '\n').split('\n')
@@ -35,4 +49,55 @@ export function diffLines(before: string, after: string): DiffLine[] {
   while (i < a.length) out.push({ kind: 'remove', text: a[i++] })
   while (j < b.length) out.push({ kind: 'add', text: b[j++] })
   return out
+}
+
+/** One row per aligned pair, so both texts can be shown side by side with line numbers. */
+export function diffRows(before: string, after: string): DiffRow[] {
+  const lines = diffLines(withoutBlankLines(before), withoutBlankLines(after))
+  const rows: DiffRow[] = []
+  let left = 1
+  let right = 1
+
+  for (let i = 0; i < lines.length;) {
+    if (lines[i].kind === 'same') {
+      const text = lines[i].text
+      rows.push({
+        left: { kind: 'same', text, number: left++ },
+        right: { kind: 'same', text, number: right++ }
+      })
+      i++
+      continue
+    }
+
+    const removes: string[] = []
+    const adds: string[] = []
+    while (i < lines.length && lines[i].kind !== 'same') {
+      if (lines[i].kind === 'remove') removes.push(lines[i].text)
+      else adds.push(lines[i].text)
+      i++
+    }
+    for (let k = 0; k < Math.max(removes.length, adds.length); k++) {
+      rows.push({
+        left:
+          k < removes.length
+            ? { kind: 'remove', text: removes[k], number: left++ }
+            : { kind: 'empty', text: '', number: null },
+        right:
+          k < adds.length
+            ? { kind: 'add', text: adds[k], number: right++ }
+            : { kind: 'empty', text: '', number: null }
+      })
+    }
+  }
+
+  return rows
+}
+
+/** Blank lines in AI output only separate paragraphs; they would show as noisy empty diff rows. */
+function withoutBlankLines(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .filter((line) => line.trim())
+    .join('\n')
 }

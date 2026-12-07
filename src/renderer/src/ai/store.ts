@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { ID, ScriptLine } from '../../../shared/types'
 import type { AIAnalysisFinding, AIFeatureKey } from '../../../shared/ai'
 import { t, useSettings } from '../stores/settings'
+import { useOutline } from '../stores/outline'
 import { useWorkspace } from '../stores/workspace'
 import { analysisSummary, seedConversations } from './mock'
 import { shortTitle } from './format'
@@ -17,7 +18,8 @@ import {
   type AIProjectData,
   type AISavedContext,
   type AIToolId,
-  type AIView
+  type AIView,
+  type QuotedLines
 } from './types'
 
 const STORAGE_KEY = 'koyomira.ai'
@@ -53,12 +55,14 @@ interface AIState {
   sendMessage(
     prompt: string,
     data: AIProjectData,
-    refs: readonly AIContextReference[]
+    refs: readonly AIContextReference[],
+    options?: { system?: string; quotedLines?: QuotedLines }
   ): Promise<void>
   regenerateMessage(
     messageId: ID,
     data: AIProjectData,
-    refs: readonly AIContextReference[]
+    refs: readonly AIContextReference[],
+    system?: string
   ): Promise<void>
   stopMessage(): void
   deleteMessage(id: ID): void
@@ -68,7 +72,7 @@ interface AIState {
   removeContext(id: string): void
   setContextIds(ids: string[]): void
   clearContext(): void
-  pruneContexts(live: ReadonlySet<string>): void
+  pruneContexts(live: ReadonlySet<string>, lineIds: ReadonlySet<string>): void
   toggleContextPanel(): void
   setTool(id: AIToolId | null): void
   runAnalysis(task: AIAnalysisTaskId, data: AIProjectData, lines: ScriptLine[]): void
@@ -179,6 +183,15 @@ function analysisResultsFrom(
   }))
 }
 
+/** A request failure as shown to the user. */
+export function aiErrorText(error: { code: string; message: string }): string {
+  if (error.code === 'AI_DISABLED') return t('ai.settings.aiDisabled')
+  if (error.code === 'MODEL_NOT_FOUND' || error.code === 'PROVIDER_NOT_FOUND') {
+    return t('ai.chat.notConfigured')
+  }
+  return error.message
+}
+
 export const useAI = create<AIState>((set, get) => {
   const activeConversation = (): AIConversation | null => {
     const { activeConversationId, conversations } = get()
@@ -229,20 +242,13 @@ export const useAI = create<AIState>((set, get) => {
     return 'chat'
   }
 
-  const errorText = (error: { code: string; message: string }): string => {
-    if (error.code === 'AI_DISABLED') return t('ai.settings.aiDisabled')
-    if (error.code === 'MODEL_NOT_FOUND' || error.code === 'PROVIDER_NOT_FOUND') {
-      return t('ai.chat.notConfigured')
-    }
-    return error.message
-  }
-
   const startReply = async (
     replyId: ID,
     conversationId: ID,
     history: AIMessage[],
     refs: readonly AIContextReference[],
-    feature: AIFeatureKey
+    feature: AIFeatureKey,
+    system?: string
   ): Promise<void> => {
     if (!useSettings.getState().settings.ai.enabled) {
       replaceMessage(replyId, { content: t('ai.settings.aiDisabled'), status: 'error' })
@@ -250,7 +256,8 @@ export const useAI = create<AIState>((set, get) => {
       return
     }
     try {
-      await useWorkspace.getState().flush()
+      // The reference material is read from the database, so pending edits must land first.
+      await Promise.all([useWorkspace.getState().flush(), useOutline.getState().flush()])
     } catch {
       // A failed save leaves the last saved scene in the context; the request can still run.
     }
@@ -283,7 +290,7 @@ export const useAI = create<AIState>((set, get) => {
       set({
         sending: false,
         requestId: null,
-        error: aborted ? null : errorText(event.error)
+        error: aborted ? null : aiErrorText(event.error)
       })
       unsubscribe()
     })
@@ -293,12 +300,13 @@ export const useAI = create<AIState>((set, get) => {
         requestId,
         messages: history.map((message) => ({ role: message.role, content: message.content })),
         context: refs.slice(0, 200).map((ref) => ({ type: ref.type, targetId: ref.targetId })),
-        feature
+        feature,
+        system
       })
       .then((result) => {
         if (result.ok || settled) return
         settled = true
-        const message = errorText(result.error)
+        const message = aiErrorText(result.error)
         replaceMessage(replyId, { content: message, status: 'error' })
         set({ sending: false, requestId: null, error: message })
         unsubscribe()
@@ -405,7 +413,7 @@ export const useAI = create<AIState>((set, get) => {
       set({ draftInput: text })
     },
 
-    sendMessage: async (prompt, _data, refs) => {
+    sendMessage: async (prompt, _data, refs, options) => {
       const clean = prompt.trim()
       if (!clean || get().sending) return
       const conversation = ensureConversation()
@@ -425,7 +433,8 @@ export const useAI = create<AIState>((set, get) => {
         role: 'assistant',
         content: '',
         createdAt: now,
-        status: 'streaming'
+        status: 'streaming',
+        ...(options?.quotedLines ? { quotedLines: options.quotedLines } : {})
       }
       set((s) => ({
         messages: [...s.messages, userMessage, replyMessage],
@@ -457,11 +466,12 @@ export const useAI = create<AIState>((set, get) => {
         conversation.id,
         history,
         refs,
-        featureFor(conversation.type)
+        featureFor(conversation.type),
+        options?.system
       )
     },
 
-    regenerateMessage: async (messageId, _data, refs) => {
+    regenerateMessage: async (messageId, _data, refs, system) => {
       if (get().sending) return
       const message = get().messages.find((item) => item.id === messageId)
       if (!message || message.role !== 'assistant') return
@@ -479,7 +489,14 @@ export const useAI = create<AIState>((set, get) => {
       const conversation = get().conversations.find((item) => item.id === message.conversationId)
       if (!conversation) return
       replaceMessage(messageId, { content: '', status: 'streaming' })
-      void startReply(messageId, conversation.id, history, refs, featureFor(conversation.type))
+      void startReply(
+        messageId,
+        conversation.id,
+        history,
+        refs,
+        featureFor(conversation.type),
+        system
+      )
     },
 
     stopMessage: () => {
@@ -532,20 +549,21 @@ export const useAI = create<AIState>((set, get) => {
       updateConversation(conversation.id, { contextIds: [] })
     },
 
-    pruneContexts: (live) => {
+    pruneContexts: (live, lineIds) => {
       const projectId = get().projectId
       if (!projectId) return
+      const kept = (id: string): boolean => live.has(id) || lineIds.has(id)
       let changed = false
       const conversations = get().conversations.map((conversation) => {
         if (conversation.projectId !== projectId) return conversation
-        const contextIds = conversation.contextIds.filter((id) => live.has(id))
+        const contextIds = conversation.contextIds.filter(kept)
         if (contextIds.length === conversation.contextIds.length) return conversation
         changed = true
         return { ...conversation, contextIds }
       })
       const savedContexts = get().savedContexts.map((saved) => {
         if (saved.projectId !== projectId) return saved
-        const contextIds = saved.contextIds.filter((id) => live.has(id))
+        const contextIds = saved.contextIds.filter(kept)
         if (contextIds.length === saved.contextIds.length) return saved
         changed = true
         return { ...saved, contextIds }
